@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wire Desk: pay-per-new-item meter for any API</title>
+<meta name="description" content="Put a meter on any JSON API. AI agents peek for free, pay in USDC on Hedera only for new or changed items, and every sale gets a public receipt.">
+<style>
+  :root { --ink:#14171c; --muted:#5b6470; --bg:#fbfaf7; --card:#fff; --border-strong:#14171c; --line:#e3e0d8; --accent:#0b6e4f; --accent-bg:#e6f4ee; --warn:#8a4b00; }
+  * { box-sizing: border-box; }
+  html { overflow-x: clip; }
+  body { margin:0; background:var(--bg); color:var(--ink); font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; overflow-wrap: break-word; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { display:flex; align-items:center; gap:12px; margin-bottom: 28px; }
+  .mark { width:36px; height:36px; border:2px solid var(--border-strong); border-radius:8px; display:grid; place-items:center; background:var(--card); }
+  h1 { font-size: clamp(28px, 4vw, 40px); line-height:1.15; margin: 0 0 12px; letter-spacing:-0.01em; }
+  h2 { font-size: 20px; margin: 40px 0 12px; }
+  p { margin: 0 0 12px; }
+  .lede { font-size: 18px; color: var(--muted); }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+  .steps { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:14px; margin-top: 20px; }
+  .card { background:var(--card); border:2px solid var(--border-strong); border-radius:12px; padding:16px; min-width:0; }
+  .card h3 { margin:0 0 6px; font-size:16px; }
+  .card p { color: var(--muted); font-size: 15px; margin:0; }
+  .feeds { display:grid; grid-template-columns: repeat(auto-fill, minmax(300px,1fr)); gap:14px; }
+  .feed .top { display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
+  .feed .owner { color:var(--muted); font-size:14px; white-space:nowrap; }
+  .feed .stats { display:flex; gap:16px; margin-top:12px; font-size:14px; flex-wrap:wrap; }
+  .stat b { display:block; font-size:20px; }
+  .pill { display:inline-block; border:2px solid var(--accent); color:var(--accent); background:var(--accent-bg); border-radius:999px; padding:1px 10px; font-size:13px; font-weight:600; white-space:nowrap; }
+  .table-wrap { overflow:auto; max-height: 420px; border:2px solid var(--border-strong); border-radius:12px; background:var(--card); }
+  table { border-collapse: collapse; width:100%; min-width: 760px; font-size:14px; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { position: sticky; top:0; background:var(--card); z-index:2; border-bottom:1px solid var(--border-strong); white-space:nowrap; word-break: keep-all; }
+  td:first-child, th:first-child { position: sticky; left:0; background:var(--card); box-shadow: 2px 0 0 var(--line); }
+  th:first-child { z-index:3; }
+  td.num { white-space:nowrap; }
+  a { color: var(--accent); }
+  form { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:12px; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:14px; font-weight:600; min-width:0; }
+  input { font: inherit; padding:9px 11px; border:2px solid var(--border-strong); border-radius:8px; background:#fff; min-width:0; }
+  .full { grid-column: 1 / -1; }
+  button { font: inherit; font-weight:600; padding:10px 16px; border:2px solid var(--border-strong); border-radius:8px; background:var(--ink); color:#fff; cursor:pointer; justify-self:start; }
+  .out { white-space: pre-wrap; background:#fff; border:2px solid var(--border-strong); border-radius:8px; padding:12px; margin-top:12px; display:none; }
+  .compare { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:14px; }
+  .big { font-size: 28px; font-weight: 700; }
+  footer { margin-top: 56px; color: var(--muted); font-size: 14px; border-top:1px solid var(--line); padding-top:16px; }
+  @media (max-width: 720px) { .steps, form, .compare { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="mark" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#14171c" stroke-width="2" stroke-linecap="round"><path d="M3 15a9 9 0 0 1 14 0"/><path d="M10 15l4-6"/><circle cx="10" cy="15" r="1.5" fill="#14171c"/></svg>
+    </div>
+    <strong>Wire Desk</strong>
+  </header>
+
+  <h1>Put a meter on any API. Agents pay only for what is new.</h1>
+  <p class="lede">Paste a JSON API, set a price per item, and AI agents can buy from it in USDC on Hedera. They check for free what changed since their last visit, pay for those items alone, and every sale is written to a public ledger with a hash of exactly what was delivered.</p>
+
+  <div class="steps">
+    <div class="card"><h3>1. Peek for free</h3><p><code>/api/feed/peek?since=cursor</code> returns how many items are new or changed, and the exact price to fetch them.</p></div>
+    <div class="card"><h3>2. Pay per new item</h3><p>A base fee plus a fee per item, settled in USDC through x402. An empty poll costs nothing. A failed upstream call never settles.</p></div>
+    <div class="card"><h3>3. Verify the receipt</h3><p>Each sale posts the payment id, item count, cursor and a SHA-256 of the response to a Hedera Consensus Service topic.</p></div>
+  </div>
+
+  <h2>Live feeds</h2>
+  <p>The showcase feeds come from curated sites we run. Any API owner can add theirs below.</p>
+  <div class="feeds" id="feeds"><div class="card"><p>Loading feeds…</p></div></div>
+
+  <h2>Why per item beats per call</h2>
+  <div class="compare">
+    <div class="card"><h3>Per-call paywall</h3><p>An agent polling the crypto wire every hour re-buys about 190 stories each time.</p><div class="big" id="naive">…</div><p>per day</p></div>
+    <div class="card"><h3>Wire Desk</h3><p>The same agent pays only for stories it has not seen yet.</p><div class="big" id="metered">…</div><p>per day, based on the last 24 hours of the wire</p></div>
+  </div>
+
+  <h2>Receipts</h2>
+  <p id="topic">Every sale, newest first.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Payment</th><th>Feed</th><th>Items</th><th>Paid</th><th>Since</th><th>Response SHA-256</th><th>HCS</th></tr></thead>
+      <tbody id="receipts"><tr><td colspan="7">No sales yet.</td></tr></tbody>
+    </table>
+  </div>
+
+  <h2>Meter your own API</h2>
+  <form id="add">
+    <label>Feed name<input name="name" required placeholder="Weather alerts, job listings, prices…"></label>
+    <label>Slug<input name="slug" required pattern="[a-z0-9-]{3,40}" placeholder="my-feed"></label>
+    <label class="full">JSON API URL (https)<input name="upstream" type="url" required placeholder="https://api.example.com/items"></label>
+    <label>Pay to (Hedera account or EVM address)<input name="payTo" required placeholder="0.0.12345"></label>
+    <label>Item list path (optional, auto-detected)<input name="itemsPath" placeholder="data.items"></label>
+    <label>Price per call (USD)<input name="pricePerCall" type="number" step="0.0001" min="0" max="1" value="0.001"></label>
+    <label>Price per item (USD)<input name="pricePerItem" type="number" step="0.0001" min="0" max="1" value="0.0005"></label>
+    <label class="full">Description<input name="description" placeholder="What an agent gets from this feed"></label>
+    <button type="submit">Create metered feed</button>
+  </form>
+  <div class="out mono" id="addOut"></div>
+
+  <footer>© 2026 Wire Desk · <a href="/catalog">Catalog JSON</a> · <a href="/receipts">Receipts JSON</a> · Hedera testnet</footer>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const hashscanTx = (tx) => {
+  // 0.0.123@1700000000.123456789 -> 0.0.123-1700000000-123456789
+  const m = /^(\d+\.\d+\.\d+)@(\d+)\.(\d+)$/.exec(tx || "");
+  return m ? `https://hashscan.io/testnet/transaction/${m[1]}-${m[2]}-${m[3]}` : null;
+};
+
+async function loadFeeds() {
+  const cat = await (await fetch("/catalog")).json();
+  const day = new Date(Date.now() - 864e5).toISOString();
+  $("#feeds").innerHTML = cat.feeds.map((f) => `
+    <div class="card feed" id="f-${esc(f.slug)}">
+      <div class="top"><h3>${esc(f.name)}</h3><span class="owner">${esc(f.owner)}</span></div>
+      <p>${esc(f.description)}</p>
+      <div class="stats">
+        <div class="stat"><b data-k="total">…</b>items</div>
+        <div class="stat"><b data-k="day">…</b>new in 24h</div>
+        <div class="stat"><b data-k="price">…</b>for those</div>
+      </div>
+      <p style="margin-top:10px"><span class="pill">$${f.pricing.perCall} + $${f.pricing.perItem}/item</span> <code>/api/${esc(f.slug)}</code></p>
+    </div>`).join("");
+  for (const f of cat.feeds) {
+    fetch(`/api/${f.slug}/peek?since=${encodeURIComponent(day)}`).then((r) => r.json()).then((p) => {
+      const el = $(`#f-${CSS.escape(f.slug)}`);
+      el.querySelector('[data-k="total"]').textContent = p.total ?? "?";
+      el.querySelector('[data-k="day"]').textContent = p.newItems ?? "?";
+      el.querySelector('[data-k="price"]').textContent = p.price ?? "?";
+      if (f.slug === "crypto-wire" && p.total) {
+        const perCall = f.pricing.perCall, perItem = f.pricing.perItem;
+        $("#naive").textContent = "$" + (24 * (perCall + perItem * p.total)).toFixed(3);
+        $("#metered").textContent = "$" + (24 * perCall + perItem * p.newItems).toFixed(3);
+      }
+    }).catch(() => {});
+  }
+}
+
+async function loadReceipts() {
+  const r = await (await fetch("/receipts")).json();
+  if (r.topic) $("#topic").innerHTML = `Every sale, newest first. Topic <a href="https://hashscan.io/testnet/topic/${esc(r.topic)}">${esc(r.topic)}</a> on HashScan.`;
+  if (!r.receipts.length) return;
+  $("#receipts").innerHTML = r.receipts.map((x) => {
+    const link = hashscanTx(x.tx);
+    const usd = x.amount ? "$" + (Number(x.amount) / 1e6).toFixed(4) : "";
+    return `<tr>
+      <td class="mono">${link ? `<a href="${link}">${esc(x.tx)}</a>` : esc(x.tx)}</td>
+      <td>${esc(x.feed)}</td><td class="num">${esc(x.items)}</td><td class="num">${usd}</td>
+      <td class="num">${esc((x.since || "all").replace("T", " ").slice(0, 16))}</td>
+      <td class="mono">${esc(x.sha256)}</td>
+      <td class="num">${x.sequence ? "#" + x.sequence : esc(x.hcsError ? "error" : "")}</td></tr>`;
+  }).join("");
+}
+
+$("#add").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  const out = $("#addOut"); out.style.display = "block"; out.textContent = "Checking the API…";
+  const res = await fetch("/feeds", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await res.json();
+  out.textContent = res.ok
+    ? `Live. Found ${j.items} items at "${j.itemsPath || "(top level)"}".\nPeek:  ${location.origin}${j.peek}\nFetch: ${location.origin}${j.fetch}\nKeep this owner key to edit the feed later: ${j.ownerKey}`
+    : `Could not add it: ${j.error}`;
+  if (res.ok) loadFeeds();
+});
+
+loadFeeds(); loadReceipts(); setInterval(loadReceipts, 10000);
+</script>
+</body>
+</html>
