@@ -65,7 +65,7 @@ export async function fetchUpstream(tenant, { fresh = false } = {}) {
   if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit;
   await assertPublicUrl(tenant.upstream);
   const res = await fetch(tenant.upstream, {
-    headers: { accept: "application/json", "user-agent": "AgentMenu/0.1 (+gateway)" },
+    headers: { accept: "application/json", "user-agent": "BotBuffet/0.1 (+gateway)" },
     redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });

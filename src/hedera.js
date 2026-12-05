@@ -19,7 +19,7 @@ export async function initHcs({ key, evm }) {
   client = Client.forTestnet().setOperator(accountId, PrivateKey.fromStringECDSA(key));
   topicId = process.env.HCS_TOPIC || config.get().topicId;
   if (!topicId) {
-    const tx = await new TopicCreateTransaction().setTopicMemo("AgentMenu sale receipts").execute(client);
+    const tx = await new TopicCreateTransaction().setTopicMemo("BotBuffet sale receipts").execute(client);
     topicId = (await tx.getReceipt(client)).topicId.toString();
     config.set({ topicId });
   }

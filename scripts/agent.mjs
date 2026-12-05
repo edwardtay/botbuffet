@@ -1,4 +1,4 @@
-// A buyer agent that polls AgentMenu feeds the thrifty way: free peek first, pay only when there is
+// A buyer agent that polls BotBuffet feeds the thrifty way: free peek first, pay only when there is
 // something new, never above its caps. Prints what it spent against what naive polling would cost.
 //   node scripts/agent.mjs [gatewayUrl] [feed,feed] [rounds] [intervalSec]
 import "dotenv/config";

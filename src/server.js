@@ -1,4 +1,4 @@
-// AgentMenu: put a per-new-item meter on any JSON API. Agents pay in USDC on Hedera via x402.
+// BotBuffet: put a per-new-item meter on any JSON API. Agents pay in USDC on Hedera via x402.
 import "dotenv/config";
 import crypto from "node:crypto";
 import path from "node:path";
@@ -78,7 +78,7 @@ app.use(paymentMiddleware({
     },
     description: "Metered JSON feed: pay a base fee plus a fee per new item. Free quote at /api/:slug/peek.",
     mimeType: "application/json",
-    serviceName: "AgentMenu",
+    serviceName: "BotBuffet",
   },
 }, resourceServer, undefined, undefined, true));
 
@@ -87,7 +87,7 @@ app.use(paymentMiddleware({
 app.get("/catalog", (req, res) => {
   const base = `${req.protocol}://${req.get("host")}`;
   res.json({
-    gateway: "AgentMenu",
+    gateway: "BotBuffet",
     network: NETWORK,
     asset: "USDC (0.0.429274)",
     receiptsTopic: receiptTopic(),
@@ -153,4 +153,4 @@ app.post("/feeds", async (req, res) => {
 
 app.get("/health", (req, res) => res.json({ ok: true, seller: SELLER, topic: receiptTopic() }));
 
-app.listen(PORT, () => console.log(`AgentMenu on :${PORT}`));
+app.listen(PORT, () => console.log(`BotBuffet on :${PORT}`));
