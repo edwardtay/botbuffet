@@ -24,6 +24,9 @@ seedShowcase(SELLER);
 console.log(`seller ${SELLER}, receipts topic ${hcs.topicId}`);
 
 const app = express();
+app.set("trust proxy", true);
+// Public base URL, including the path prefix when served under prompt20.com/tools/botbuffet/.
+const baseUrl = (req) => `${req.protocol}://${req.get("x-forwarded-host") || req.get("host")}${req.get("x-forwarded-prefix") || ""}`;
 app.use(express.json({ limit: "32kb" }));
 app.use((req, res, next) => { res.set("access-control-allow-origin", "*"); res.set("access-control-expose-headers", "*"); next(); });
 app.use(express.static(path.resolve("public")));
@@ -85,7 +88,7 @@ app.use(paymentMiddleware({
 // ---------- free routes ----------
 
 app.get("/catalog", (req, res) => {
-  const base = `${req.protocol}://${req.get("host")}`;
+  const base = baseUrl(req);
   res.json({
     gateway: "BotBuffet",
     network: NETWORK,

@@ -99,7 +99,7 @@
   </form>
   <div class="out mono" id="addOut"></div>
 
-  <footer>© 2026 BotBuffet · <a href="/catalog">Catalog JSON</a> · <a href="/receipts">Receipts JSON</a> · Hedera testnet</footer>
+  <footer>© 2026 BotBuffet · <a href="catalog">Catalog JSON</a> · <a href="receipts">Receipts JSON</a> · Hedera testnet</footer>
 </main>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -111,7 +111,7 @@ const hashscanTx = (tx) => {
 };
 
 async function loadFeeds() {
-  const cat = await (await fetch("/catalog")).json();
+  const cat = await (await fetch("catalog")).json();
   const day = new Date(Date.now() - 864e5).toISOString();
   $("#feeds").innerHTML = cat.feeds.map((f) => `
     <div class="card feed" id="f-${esc(f.slug)}">
@@ -125,7 +125,7 @@ async function loadFeeds() {
       <p style="margin-top:10px"><span class="pill">$${f.pricing.perCall} + $${f.pricing.perItem}/item</span> <code>/api/${esc(f.slug)}</code></p>
     </div>`).join("");
   for (const f of cat.feeds) {
-    fetch(`/api/${f.slug}/peek?since=${encodeURIComponent(day)}`).then((r) => r.json()).then((p) => {
+    fetch(`api/${f.slug}/peek?since=${encodeURIComponent(day)}`).then((r) => r.json()).then((p) => {
       const el = $(`#f-${CSS.escape(f.slug)}`);
       el.querySelector('[data-k="total"]').textContent = p.total ?? "?";
       el.querySelector('[data-k="day"]').textContent = p.newItems ?? "?";
@@ -140,7 +140,7 @@ async function loadFeeds() {
 }
 
 async function loadReceipts() {
-  const r = await (await fetch("/receipts")).json();
+  const r = await (await fetch("receipts")).json();
   if (r.topic) $("#topic").innerHTML = `Every plate served, newest first. Topic <a href="https://hashscan.io/testnet/topic/${esc(r.topic)}">${esc(r.topic)}</a> on HashScan.`;
   if (!r.receipts.length) return;
   $("#receipts").innerHTML = r.receipts.map((x) => {
@@ -159,10 +159,10 @@ $("#add").addEventListener("submit", async (e) => {
   e.preventDefault();
   const body = Object.fromEntries(new FormData(e.target));
   const out = $("#addOut"); out.style.display = "block"; out.textContent = "Checking the API…";
-  const res = await fetch("/feeds", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch("feeds", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await res.json();
   out.textContent = res.ok
-    ? `Live. Found ${j.items} items at "${j.itemsPath || "(top level)"}".\nPeek:  ${location.origin}${j.peek}\nFetch: ${location.origin}${j.fetch}\nKeep this owner key to edit the feed later: ${j.ownerKey}`
+    ? `Live. Found ${j.items} items at "${j.itemsPath || "(top level)"}".\nPeek:  ${new URL(j.peek.slice(1), location.href)}\nFetch: ${new URL(j.fetch.slice(1), location.href)}\nKeep this owner key to edit the feed later: ${j.ownerKey}`
     : `Could not add it: ${j.error}`;
   if (res.ok) loadFeeds();
 });
