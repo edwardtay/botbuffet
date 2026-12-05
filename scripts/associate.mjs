@@ -4,7 +4,7 @@ import { Client, PrivateKey, TokenAssociateTransaction } from "@hiero-ledger/sdk
 import { accountIdFor } from "../src/hedera.js";
 
 const USDC = "0.0.429274";
-for (const role of ["SELLER", "BUYER"]) {
+for (const role of ["SELLER", "BUYER", "CHEF"]) {
   const key = PrivateKey.fromStringECDSA(process.env[`${role}_KEY`]);
   const id = await accountIdFor(process.env[`${role}_EVM`]);
   const client = Client.forTestnet().setOperator(id, key);

@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import dns from "node:dns/promises";
 import net from "node:net";
 import { seen } from "./store.js";
+import { roundup } from "./chef.js";
 
 const CACHE_MS = Number(process.env.UPSTREAM_CACHE_MS || 60_000);
 const cache = new Map(); // slug -> { at, items }
@@ -63,6 +64,9 @@ export function itemId(item, idField) {
 export async function fetchUpstream(tenant, { fresh = false } = {}) {
   const hit = cache.get(tenant.slug);
   if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit;
+  let body;
+  if (tenant.local === "chef") body = { items: roundup() };
+  else {
   await assertPublicUrl(tenant.upstream);
   const res = await fetch(tenant.upstream, {
     headers: { accept: "application/json", "user-agent": "BotBuffet/0.1 (+gateway)" },
@@ -70,7 +74,8 @@ export async function fetchUpstream(tenant, { fresh = false } = {}) {
     signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw Object.assign(new Error(`upstream ${res.status}`), { status: 502 });
-  const body = await res.json();
+  body = await res.json();
+  }
   const { items } = findItems(body, tenant.itemsPath);
 
   // Record first-seen time for every item; this is what makes ?since= work for any API.

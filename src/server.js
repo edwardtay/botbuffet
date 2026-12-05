@@ -10,6 +10,7 @@ import { tenants, receipts } from "./store.js";
 import { fetchUpstream, select, quote, assertPublicUrl, findItems } from "./upstream.js";
 import { initHcs, publishReceipt, receiptTopic, accountIdFor } from "./hedera.js";
 import { seedShowcase } from "./showcase.js";
+import { initChef, cook, ledger } from "./chef.js";
 
 const PORT = Number(process.env.PORT || 4020);
 const NETWORK = "hedera:testnet";
@@ -21,6 +22,16 @@ try { hcs = await initHcs({ key: process.env.SELLER_KEY, evm: process.env.SELLER
 catch (e) { console.warn(`HCS off: ${e.message}`); }
 const SELLER = hcs.accountId;
 seedShowcase(SELLER);
+let CHEF = null;
+try { CHEF = await initChef(); } catch (e) { console.warn(`chef off: ${e.message}`); }
+if (CHEF && !tenants.get("events-roundup")) {
+  tenants.upsert({
+    slug: "events-roundup", name: "Upcoming in AI, security and robotics", owner: "The Chef (an agent)",
+    description: "An agent buys new plates from the three event feeds, cooks them into one roundup of what is coming up, and sells it here.",
+    local: "chef", upstream: "", itemsPath: "items", idField: "id", dateField: "",
+    payTo: CHEF, pricePerCall: 0.002, pricePerItem: 0.001, ownerKey: process.env.OWNER_KEY || "showcase", createdAt: new Date().toISOString(),
+  });
+}
 console.log(`seller ${SELLER}, receipts topic ${hcs.topicId}`);
 
 const app = express();
@@ -154,6 +165,14 @@ app.post("/feeds", async (req, res) => {
   } catch (e) { res.status(400).json({ error: String(e.message || e) }); }
 });
 
+app.get("/chef", (req, res) => res.json(ledger()));
+
 app.get("/health", (req, res) => res.json({ ok: true, seller: SELLER, topic: receiptTopic() }));
 
-app.listen(PORT, () => console.log(`BotBuffet on :${PORT}`));
+app.listen(PORT, () => {
+  console.log(`BotBuffet on :${PORT}`);
+  if (!CHEF) return;
+  const shop = () => cook(`http://127.0.0.1:${PORT}`).then((r) => console.log("chef", JSON.stringify(r))).catch((e) => console.warn("chef", e.message));
+  setTimeout(shop, 5_000);
+  setInterval(shop, Number(process.env.CHEF_EVERY_MIN || 30) * 60_000);
+});
