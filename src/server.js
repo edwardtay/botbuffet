@@ -1,0 +1,156 @@
+// Wire Desk: put a per-new-item meter on any JSON API. Agents pay in USDC on Hedera via x402.
+import "dotenv/config";
+import crypto from "node:crypto";
+import path from "node:path";
+import express from "express";
+import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
+import { paymentMiddleware } from "@x402/express";
+import { ExactHederaScheme } from "@x402/hedera/exact/server";
+import { tenants, receipts } from "./store.js";
+import { fetchUpstream, select, quote, assertPublicUrl, findItems } from "./upstream.js";
+import { initHcs, publishReceipt, receiptTopic, accountIdFor } from "./hedera.js";
+import { seedShowcase } from "./showcase.js";
+
+const PORT = Number(process.env.PORT || 4020);
+const NETWORK = "hedera:testnet";
+const FACILITATOR = process.env.FACILITATOR_URL || "https://x402.org/facilitator";
+const usd = (n) => `$${n.toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}`;
+
+let hcs = { accountId: process.env.SELLER_ID || "0.0.0", topicId: null };
+try { hcs = await initHcs({ key: process.env.SELLER_KEY, evm: process.env.SELLER_EVM }); }
+catch (e) { console.warn(`HCS off: ${e.message}`); }
+const SELLER = hcs.accountId;
+seedShowcase(SELLER);
+console.log(`seller ${SELLER}, receipts topic ${hcs.topicId}`);
+
+const app = express();
+app.use(express.json({ limit: "32kb" }));
+app.use((req, res, next) => { res.set("access-control-allow-origin", "*"); res.set("access-control-expose-headers", "*"); next(); });
+app.use(express.static(path.resolve("public")));
+
+const slugOf = (p) => p.split("/")[2];
+
+// Price is quoted from the same cached snapshot the handler serves, so the agent pays for
+// exactly the rows it gets: a base fee plus a fee per item.
+async function priceFor(ctx) {
+  const t = tenants.get(slugOf(ctx.path));
+  if (!t) return usd(0.0001);
+  const snap = await fetchUpstream(t);
+  const { rows } = select(snap.rows, ctx.adapter.getQueryParams());
+  return usd(quote(t, rows.length));
+}
+
+const resourceServer = new x402ResourceServer(new HTTPFacilitatorClient({ url: FACILITATOR }))
+  .register(NETWORK, new ExactHederaScheme());
+
+// Each sale becomes a public HCS message carrying what was delivered, not only that money moved.
+resourceServer.onAfterSettle(async (ctx) => {
+  const tc = ctx.transportContext || {};
+  const raw = tc.responseBody ? Buffer.from(tc.responseBody) : Buffer.alloc(0);
+  let body = {};
+  try { body = JSON.parse(raw.toString("utf8")); } catch {}
+  const r = {
+    v: 1,
+    tx: ctx.result.transaction,
+    payer: ctx.result.payer,
+    payTo: ctx.requirements.payTo,
+    amount: ctx.requirements.amount,
+    asset: ctx.requirements.asset,
+    feed: body.feed,
+    items: body.count,
+    since: body.since ?? null,
+    cursor: body.cursor,
+    sha256: crypto.createHash("sha256").update(raw).digest("hex"),
+    at: new Date().toISOString(),
+  };
+  try { Object.assign(r, await publishReceipt(r)); } catch (e) { r.hcsError = String(e.message || e); }
+  receipts.add(r);
+});
+
+app.use(paymentMiddleware({
+  "GET /api/:slug": {
+    accepts: {
+      scheme: "exact",
+      network: NETWORK,
+      payTo: async (ctx) => tenants.get(slugOf(ctx.path))?.payTo || SELLER,
+      price: priceFor,
+      maxTimeoutSeconds: 120,
+    },
+    description: "Metered JSON feed: pay a base fee plus a fee per new item. Free quote at /api/:slug/peek.",
+    mimeType: "application/json",
+    serviceName: "Wire Desk",
+  },
+}, resourceServer, undefined, undefined, true));
+
+// ---------- free routes ----------
+
+app.get("/catalog", (req, res) => {
+  const base = `${req.protocol}://${req.get("host")}`;
+  res.json({
+    gateway: "Wire Desk",
+    network: NETWORK,
+    asset: "USDC (0.0.429274)",
+    receiptsTopic: receiptTopic(),
+    feeds: tenants.all().map((t) => ({
+      slug: t.slug, name: t.name, description: t.description, owner: t.owner,
+      pricing: { perCall: t.pricePerCall, perItem: t.pricePerItem, currency: "USD" },
+      peek: `${base}/api/${t.slug}/peek`, fetch: `${base}/api/${t.slug}`,
+      params: ["since (ISO cursor)", "fields (comma list)", "q (text filter)", "limit"],
+    })),
+  });
+});
+
+// Free quote: how many items match, the price to fetch them, and the cursor to use next time.
+app.get("/api/:slug/peek", async (req, res) => {
+  const t = tenants.get(req.params.slug);
+  if (!t) return res.status(404).json({ error: "unknown feed" });
+  try {
+    const snap = await fetchUpstream(t);
+    const { rows } = select(snap.rows, req.query);
+    res.json({ feed: t.slug, newItems: rows.length, total: snap.rows.length, price: usd(quote(t, rows.length)), cursor: snap.fetchedAt });
+  } catch (e) { res.status(502).json({ error: String(e.message || e) }); }
+});
+
+// Paid route. Runs only after the payment verifies; a non-2xx here means the payment never settles.
+app.get("/api/:slug", async (req, res) => {
+  const t = tenants.get(req.params.slug);
+  if (!t) return res.status(404).json({ error: "unknown feed" });
+  try {
+    const snap = await fetchUpstream(t);
+    const { rows, items } = select(snap.rows, req.query);
+    const body = { feed: t.slug, count: items.length, cursor: snap.fetchedAt, since: req.query.since || null, items };
+    const json = JSON.stringify(body);
+    res.set("x-content-sha256", crypto.createHash("sha256").update(json).digest("hex"));
+    res.type("application/json").send(json);
+  } catch (e) { res.status(e.status || 502).json({ error: String(e.message || e) }); }
+});
+
+app.get("/receipts", (req, res) => res.json({ topic: receiptTopic(), receipts: receipts.all().slice(-200).reverse() }));
+
+// Anyone can meter their own JSON API: give the URL, prices and the Hedera account to pay.
+app.post("/feeds", async (req, res) => {
+  try {
+    const b = req.body || {};
+    const slug = String(b.slug || "").toLowerCase();
+    if (!/^[a-z0-9-]{3,40}$/.test(slug)) throw new Error("slug: 3 to 40 chars, a-z 0-9 -");
+    const existing = tenants.get(slug);
+    if (existing && existing.ownerKey !== b.ownerKey) throw new Error("slug taken");
+    await assertPublicUrl(b.upstream);
+    const payTo = await accountIdFor(String(b.payTo || ""));
+    const perCall = Number(b.pricePerCall ?? 0.001), perItem = Number(b.pricePerItem ?? 0.0005);
+    if (!(perCall >= 0 && perCall <= 1 && perItem >= 0 && perItem <= 1)) throw new Error("prices must be between 0 and 1 USD");
+    const probe = await fetch(b.upstream, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+    const found = findItems(await probe.json(), b.itemsPath);
+    const t = tenants.upsert({
+      slug, name: String(b.name || slug).slice(0, 80), description: String(b.description || "").slice(0, 280),
+      owner: String(b.owner || "").slice(0, 80), upstream: b.upstream, itemsPath: found.itemsPath,
+      idField: b.idField || "", dateField: b.dateField || "", payTo, pricePerCall: perCall, pricePerItem: perItem,
+      ownerKey: b.ownerKey || crypto.randomBytes(12).toString("hex"), createdAt: new Date().toISOString(),
+    });
+    res.json({ ok: true, items: found.items.length, itemsPath: found.itemsPath, fetch: `/api/${slug}`, peek: `/api/${slug}/peek`, ownerKey: t.ownerKey });
+  } catch (e) { res.status(400).json({ error: String(e.message || e) }); }
+});
+
+app.get("/health", (req, res) => res.json({ ok: true, seller: SELLER, topic: receiptTopic() }));
+
+app.listen(PORT, () => console.log(`Wire Desk on :${PORT}`));

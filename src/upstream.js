@@ -1,0 +1,132 @@
+// Fetch any JSON API, find its list of items, track when each item first appeared,
+// and answer delta / field / search queries over it.
+import crypto from "node:crypto";
+import dns from "node:dns/promises";
+import net from "node:net";
+import { seen } from "./store.js";
+
+const CACHE_MS = Number(process.env.UPSTREAM_CACHE_MS || 60_000);
+const cache = new Map(); // slug -> { at, items }
+
+// Refuse internal addresses so a registered "API" cannot reach the gateway's own network.
+function isPrivate(ip) {
+  if (net.isIPv6(ip)) {
+    const v = ip.toLowerCase();
+    if (v.startsWith("::ffff:")) return isPrivate(v.slice(7));
+    return v === "::1" || v === "::" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80");
+  }
+  const [a, b] = ip.split(".").map(Number);
+  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
+}
+
+export async function assertPublicUrl(raw) {
+  const u = new URL(raw);
+  if (u.protocol !== "https:") throw new Error("upstream must be https");
+  const addrs = await dns.lookup(u.hostname, { all: true });
+  if (!addrs.length || addrs.some((a) => isPrivate(a.address))) throw new Error("upstream resolves to a private address");
+  return u;
+}
+
+const getPath = (obj, p) => p.split(".").reduce((o, k) => (o == null ? o : o[k]), obj);
+
+// Use the configured path, else the largest array of objects found near the top of the response.
+export function findItems(body, itemsPath) {
+  if (itemsPath) {
+    const v = getPath(body, itemsPath);
+    if (Array.isArray(v)) return { items: v, itemsPath };
+    throw new Error(`no array at "${itemsPath}"`);
+  }
+  if (Array.isArray(body)) return { items: body, itemsPath: "" };
+  let best = null;
+  const walk = (o, prefix, depth) => {
+    if (!o || typeof o !== "object" || depth > 2) return;
+    for (const [k, v] of Object.entries(o)) {
+      const p = prefix ? `${prefix}.${k}` : k;
+      if (Array.isArray(v) && v.length && typeof v[0] === "object") {
+        if (!best || v.length > best.items.length) best = { items: v, itemsPath: p };
+      } else walk(v, p, depth + 1);
+    }
+  };
+  walk(body, "", 0);
+  if (!best) throw new Error("no list of items found in the response");
+  return best;
+}
+
+const ID_GUESSES = ["id", "uuid", "slug", "link", "url", "guid"];
+export function itemId(item, idField) {
+  const f = idField || ID_GUESSES.find((k) => item[k] != null);
+  if (f && item[f] != null) return String(item[f]);
+  return crypto.createHash("sha1").update(JSON.stringify(item)).digest("hex").slice(0, 16);
+}
+
+export async function fetchUpstream(tenant, { fresh = false } = {}) {
+  const hit = cache.get(tenant.slug);
+  if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit;
+  await assertPublicUrl(tenant.upstream);
+  const res = await fetch(tenant.upstream, {
+    headers: { accept: "application/json", "user-agent": "WireDesk/0.1 (+gateway)" },
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw Object.assign(new Error(`upstream ${res.status}`), { status: 502 });
+  const body = await res.json();
+  const { items } = findItems(body, tenant.itemsPath);
+
+  // Record first-seen time for every item; this is what makes ?since= work for any API.
+  // Track each item's content hash: a new id is "new", a new hash on a known id is "updated".
+  // changedAt drives ?since=, so agents also get edits (moved dates, new venues), not only additions.
+  const map = seen.get(tenant.slug);
+  const now = new Date().toISOString();
+  let changed = false;
+  const rows = items.map((item) => {
+    const id = itemId(item, tenant.idField);
+    const h = crypto.createHash("sha1").update(JSON.stringify(item)).digest("hex").slice(0, 12);
+    let m = map[id];
+    if (!m) {
+      // Prefer the item's own publish time when the tenant names one; else the time we first saw it.
+      const own = tenant.dateField ? Date.parse(item[tenant.dateField]) : NaN;
+      const t = Number.isNaN(own) ? now : new Date(Math.min(own, Date.now())).toISOString();
+      m = map[id] = { first: t, changedAt: t, h, updates: 0 };
+      changed = true;
+    } else if (m.h !== h) {
+      m.h = h; m.changedAt = now; m.updates += 1;
+      changed = true;
+    }
+    return { id, firstSeen: m.first, changedAt: m.changedAt, status: m.updates ? "updated" : "new", item };
+  });
+  if (changed) seen.set(tenant.slug, map);
+  const entry = { at: Date.now(), fetchedAt: now, rows };
+  cache.set(tenant.slug, entry);
+  return entry;
+}
+
+function project(item, fields) {
+  if (!fields.length) return item;
+  const out = {};
+  for (const f of fields) if (item[f] !== undefined) out[f] = item[f];
+  return out;
+}
+
+// Apply the query an agent sent. Same function feeds the price quote and the paid response,
+// so the agent is charged for exactly the rows it receives.
+export function select(rows, query) {
+  const since = query.since ? Date.parse(query.since) : NaN;
+  const q = (query.q || "").toString().toLowerCase().trim();
+  const fields = (query.fields || "").toString().split(",").map((s) => s.trim()).filter(Boolean);
+  const limit = Math.min(Number(query.limit) || 500, 1000);
+  let out = rows;
+  if (!Number.isNaN(since)) out = out.filter((r) => Date.parse(r.changedAt) > since);
+  if (q) out = out.filter((r) => JSON.stringify(r.item).toLowerCase().includes(q));
+  out = out.slice(0, limit);
+  return {
+    rows: out,
+    fields,
+    items: out.map((r) => (Number.isNaN(since) ? project(r.item, fields) : { _change: r.status, ...project(r.item, fields) })),
+  };
+}
+
+export function quote(tenant, count) {
+  const usd = tenant.pricePerCall + tenant.pricePerItem * count;
+  return Math.max(usd, 0.0001);
+}
