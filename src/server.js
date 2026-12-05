@@ -157,6 +157,27 @@ app.get("/api/:slug", async (req, res) => {
 
 app.get("/receipts", (req, res) => res.json({ topic: receiptTopic(), receipts: receipts.all().slice(-200).reverse() }));
 
+// Free dry run for the paste-an-API screen: fetch once, find the item list, show what agents would get.
+app.post("/preview", async (req, res) => {
+  try {
+    const b = req.body || {};
+    await assertPublicUrl(b.upstream);
+    const r = await fetch(b.upstream, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(15_000) });
+    if (!r.ok) throw new Error(`the API answered ${r.status}`);
+    const found = findItems(await r.json(), b.itemsPath);
+    const first = found.items[0] || {};
+    const fields = Object.keys(first).slice(0, 40);
+    const guess = (keys) => keys.find((k) => k in first) || "";
+    const sample = {};
+    for (const k of fields.slice(0, 8)) { const v = first[k]; sample[k] = typeof v === "string" && v.length > 140 ? v.slice(0, 140) + "…" : v; }
+    res.json({
+      items: found.items.length, itemsPath: found.itemsPath, fields, sample,
+      idField: guess(["id", "uuid", "slug", "link", "url", "guid"]),
+      dateField: guess(["updated_at", "updatedAt", "pubDate", "published_at", "date", "created_at", "start_date"]),
+    });
+  } catch (e) { res.status(400).json({ error: String(e.message || e) }); }
+});
+
 // Anyone can meter their own JSON API: give the URL, prices and the Hedera account to pay.
 app.post("/feeds", async (req, res) => {
   try {

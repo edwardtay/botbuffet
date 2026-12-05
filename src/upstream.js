@@ -32,7 +32,15 @@ export async function assertPublicUrl(raw) {
 const getPath = (obj, p) => p.split(".").reduce((o, k) => (o == null ? o : o[k]), obj);
 
 // Use the configured path, else the largest array of objects found near the top of the response.
+// Lists of plain values (ids, strings) become { value } objects so every feature still works.
+const asObjects = (arr) => arr.map((v) => (v && typeof v === "object" && !Array.isArray(v) ? v : { value: v }));
+
 export function findItems(body, itemsPath) {
+  const r = findItemsRaw(body, itemsPath);
+  return { ...r, items: asObjects(r.items) };
+}
+
+function findItemsRaw(body, itemsPath) {
   if (itemsPath) {
     const v = getPath(body, itemsPath);
     if (Array.isArray(v)) return { items: v, itemsPath };
