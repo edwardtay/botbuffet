@@ -1,4 +1,4 @@
-// A buyer agent that polls Wire Desk feeds the thrifty way: free peek first, pay only when there is
+// A buyer agent that polls AgentMenu feeds the thrifty way: free peek first, pay only when there is
 // something new, never above its caps. Prints what it spent against what naive polling would cost.
 //   node scripts/agent.mjs [gatewayUrl] [feed,feed] [rounds] [intervalSec]
 import "dotenv/config";
@@ -9,11 +9,16 @@ import { createClientHederaSigner } from "@x402/hedera";
 import { ExactHederaScheme } from "@x402/hedera/exact/client";
 import { PrivateKey } from "@hiero-ledger/sdk";
 import { accountIdFor } from "../src/hedera.js";
+import { resolveGateway } from "../src/ens.js";
 
-const [gateway = process.env.GATEWAY || "http://localhost:4020", feedArg = "crypto-wire,ai-events", roundsArg = "3", gapArg = "20"] = process.argv.slice(2);
+const [target = process.env.GATEWAY || "http://localhost:4020", feedArg = "crypto-wire,ai-events", roundsArg = "3", gapArg = "20"] = process.argv.slice(2);
 const MAX_PER_CALL = Number(process.env.MAX_PER_CALL || 0.05);
 const BUDGET = Number(process.env.BUDGET || 0.5);
 const STATE = process.env.AGENT_STATE || "data/agent-state.json";
+
+const found = await resolveGateway(target);
+const gateway = found.base;
+console.log(`found gateway ${gateway} via ${found.via}${found.receipts ? `, receipts topic ${found.receipts}` : ""}`);
 
 const key = process.env.BUYER_KEY, evm = process.env.BUYER_EVM;
 const account = await accountIdFor(evm);

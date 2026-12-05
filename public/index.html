@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wire Desk: pay-per-new-item meter for any API</title>
+<title>AgentMenu: turn any API into a menu AI agents order from</title>
 <meta name="description" content="Put a meter on any JSON API. AI agents peek for free, pay in USDC on Hedera only for new or changed items, and every sale gets a public receipt.">
 <style>
   :root { --ink:#14171c; --muted:#5b6470; --bg:#fbfaf7; --card:#fff; --border-strong:#14171c; --line:#e3e0d8; --accent:#0b6e4f; --accent-bg:#e6f4ee; --warn:#8a4b00; }
@@ -54,30 +54,30 @@
     <div class="mark" aria-hidden="true">
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#14171c" stroke-width="2" stroke-linecap="round"><path d="M3 15a9 9 0 0 1 14 0"/><path d="M10 15l4-6"/><circle cx="10" cy="15" r="1.5" fill="#14171c"/></svg>
     </div>
-    <strong>Wire Desk</strong>
+    <strong>AgentMenu</strong>
   </header>
 
-  <h1>Put a meter on any API. Agents pay only for what is new.</h1>
-  <p class="lede">Paste a JSON API, set a price per item, and AI agents can buy from it in USDC on Hedera. They check for free what changed since their last visit, pay for those items alone, and every sale is written to a public ledger with a hash of exactly what was delivered.</p>
+  <h1>Turn any API into a menu AI agents order from.</h1>
+  <p class="lede">Paste a JSON API and set a price per item. AI agents read the menu for free, order only the items that are new or changed since their last visit, and pay in USDC on Hedera. Every order leaves a public bill on Hedera with a hash of exactly what was served.</p>
 
   <div class="steps">
-    <div class="card"><h3>1. Peek for free</h3><p><code>/api/feed/peek?since=cursor</code> returns how many items are new or changed, and the exact price to fetch them.</p></div>
-    <div class="card"><h3>2. Pay per new item</h3><p>A base fee plus a fee per item, settled in USDC through x402. An empty poll costs nothing. A failed upstream call never settles.</p></div>
-    <div class="card"><h3>3. Verify the receipt</h3><p>Each sale posts the payment id, item count, cursor and a SHA-256 of the response to a Hedera Consensus Service topic.</p></div>
+    <div class="card"><h3>1. Read the menu, free</h3><p><code>/api/feed/peek?since=cursor</code> returns how many items are new or changed, and the exact price to fetch them.</p></div>
+    <div class="card"><h3>2. Order per item</h3><p>A base fee plus a fee per item, settled in USDC through x402. An empty poll costs nothing. A failed upstream call never settles.</p></div>
+    <div class="card"><h3>3. Keep the bill</h3><p>Each sale posts the payment id, item count, cursor and a SHA-256 of the response to a Hedera Consensus Service topic.</p></div>
   </div>
 
-  <h2>Live feeds</h2>
-  <p>The showcase feeds come from curated sites we run. Any API owner can add theirs below.</p>
+  <h2>On the menu</h2>
+  <p>The first feeds come from curated sites we run. Any API owner can add theirs below.</p>
   <div class="feeds" id="feeds"><div class="card"><p>Loading feeds…</p></div></div>
 
   <h2>Why per item beats per call</h2>
   <div class="compare">
-    <div class="card"><h3>Per-call paywall</h3><p>An agent polling the crypto wire every hour re-buys about 190 stories each time.</p><div class="big" id="naive">…</div><p>per day</p></div>
-    <div class="card"><h3>Wire Desk</h3><p>The same agent pays only for stories it has not seen yet.</p><div class="big" id="metered">…</div><p>per day, based on the last 24 hours of the wire</p></div>
+    <div class="card"><h3>Flat price per call</h3><p>An agent polling the crypto wire every hour re-buys about 190 stories each time.</p><div class="big" id="naive">…</div><p>per day</p></div>
+    <div class="card"><h3>AgentMenu</h3><p>The same agent orders only the stories it has not seen yet.</p><div class="big" id="metered">…</div><p>per day, based on the last 24 hours of the wire</p></div>
   </div>
 
-  <h2>Receipts</h2>
-  <p id="topic">Every sale, newest first.</p>
+  <h2>Bills</h2>
+  <p id="topic">Every order, newest first.</p>
   <div class="table-wrap">
     <table>
       <thead><tr><th>Payment</th><th>Feed</th><th>Items</th><th>Paid</th><th>Since</th><th>Response SHA-256</th><th>HCS</th></tr></thead>
@@ -85,7 +85,7 @@
     </table>
   </div>
 
-  <h2>Meter your own API</h2>
+  <h2>Put your API on the menu</h2>
   <form id="add">
     <label>Feed name<input name="name" required placeholder="Weather alerts, job listings, prices…"></label>
     <label>Slug<input name="slug" required pattern="[a-z0-9-]{3,40}" placeholder="my-feed"></label>
@@ -95,11 +95,11 @@
     <label>Price per call (USD)<input name="pricePerCall" type="number" step="0.0001" min="0" max="1" value="0.001"></label>
     <label>Price per item (USD)<input name="pricePerItem" type="number" step="0.0001" min="0" max="1" value="0.0005"></label>
     <label class="full">Description<input name="description" placeholder="What an agent gets from this feed"></label>
-    <button type="submit">Create metered feed</button>
+    <button type="submit">Add to the menu</button>
   </form>
   <div class="out mono" id="addOut"></div>
 
-  <footer>© 2026 Wire Desk · <a href="/catalog">Catalog JSON</a> · <a href="/receipts">Receipts JSON</a> · Hedera testnet</footer>
+  <footer>© 2026 AgentMenu · <a href="/catalog">Catalog JSON</a> · <a href="/receipts">Receipts JSON</a> · Hedera testnet</footer>
 </main>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -141,7 +141,7 @@ async function loadFeeds() {
 
 async function loadReceipts() {
   const r = await (await fetch("/receipts")).json();
-  if (r.topic) $("#topic").innerHTML = `Every sale, newest first. Topic <a href="https://hashscan.io/testnet/topic/${esc(r.topic)}">${esc(r.topic)}</a> on HashScan.`;
+  if (r.topic) $("#topic").innerHTML = `Every order, newest first. Topic <a href="https://hashscan.io/testnet/topic/${esc(r.topic)}">${esc(r.topic)}</a> on HashScan.`;
   if (!r.receipts.length) return;
   $("#receipts").innerHTML = r.receipts.map((x) => {
     const link = hashscanTx(x.tx);
