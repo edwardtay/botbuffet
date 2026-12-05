@@ -21,7 +21,8 @@ const SHOWCASE = [
     pricePerItem: 0.0002 },
 ];
 
-export function seedShowcase(payTo) {
+// payTo "seller" is resolved to the gateway seller account at request time.
+export function seedShowcase(payTo = "seller") {
   for (const s of SHOWCASE) {
     if (tenants.get(s.slug)) continue;
     tenants.upsert({ pricePerCall: 0.001, pricePerItem: 0.0005, dateField: "", ...s, payTo, ownerKey: process.env.OWNER_KEY || "showcase", createdAt: new Date().toISOString() });

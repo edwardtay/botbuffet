@@ -17,22 +17,34 @@ const NETWORK = "hedera:testnet";
 const FACILITATOR = process.env.FACILITATOR_URL || "https://x402.org/facilitator";
 const usd = (n) => `$${n.toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}`;
 
-let hcs = { accountId: process.env.SELLER_ID || "0.0.0", topicId: null };
-try { hcs = await initHcs({ key: process.env.SELLER_KEY, evm: process.env.SELLER_EVM }); }
-catch (e) { console.warn(`HCS off: ${e.message}`); }
-const SELLER = hcs.accountId;
-seedShowcase(SELLER);
+// Hedera setup retries until the accounts exist, so a fresh deploy switches itself on once funded.
+let SELLER = process.env.SELLER_ID || null;
 let CHEF = null;
-try { CHEF = await initChef(); } catch (e) { console.warn(`chef off: ${e.message}`); }
-if (CHEF && !tenants.get("events-roundup")) {
-  tenants.upsert({
-    slug: "events-roundup", name: "Upcoming in AI, security and robotics", owner: "The Chef (an agent)",
-    description: "An agent buys new plates from the three event feeds, cooks them into one roundup of what is coming up, and sells it here.",
-    local: "chef", upstream: "", itemsPath: "items", idField: "id", dateField: "",
-    payTo: CHEF, pricePerCall: 0.002, pricePerItem: 0.001, ownerKey: process.env.OWNER_KEY || "showcase", createdAt: new Date().toISOString(),
-  });
+seedShowcase();
+async function setupHedera() {
+  if (!receiptTopic()) {
+    try {
+      const h = await initHcs({ key: process.env.SELLER_KEY, evm: process.env.SELLER_EVM });
+      SELLER = h.accountId;
+      console.log(`seller ${SELLER}, receipts topic ${h.topicId}`);
+    } catch (e) { console.warn(`HCS off: ${e.message}`); }
+  }
+  if (!CHEF) {
+    try { CHEF = await initChef(); } catch (e) { console.warn(`chef off: ${e.message}`); }
+    if (CHEF && !tenants.get("events-roundup")) {
+      tenants.upsert({
+        slug: "events-roundup", name: "Upcoming in AI, security and robotics", owner: "The Chef (an agent)",
+        description: "An agent buys new plates from the three event feeds, cooks them into one roundup of what is coming up, and sells it here.",
+        local: "chef", upstream: "", itemsPath: "items", idField: "id", dateField: "",
+        payTo: CHEF, pricePerCall: 0.002, pricePerItem: 0.001, ownerKey: process.env.OWNER_KEY || "showcase", createdAt: new Date().toISOString(),
+      });
+    }
+  }
+  return Boolean(receiptTopic() && CHEF);
 }
-console.log(`seller ${SELLER}, receipts topic ${hcs.topicId}`);
+const ready = await setupHedera();
+if (!ready) { const t = setInterval(async () => { if (await setupHedera()) clearInterval(t); }, 60_000); }
+const payToOf = (t) => (!t || t.payTo === "seller" ? SELLER : t.payTo);
 
 const app = express();
 app.set("trust proxy", true);
@@ -86,7 +98,11 @@ app.use(paymentMiddleware({
     accepts: {
       scheme: "exact",
       network: NETWORK,
-      payTo: async (ctx) => tenants.get(slugOf(ctx.path))?.payTo || SELLER,
+      payTo: async (ctx) => {
+        const to = payToOf(tenants.get(slugOf(ctx.path)));
+        if (!to) throw new Error("seller account not funded yet");
+        return to;
+      },
       price: priceFor,
       maxTimeoutSeconds: 120,
     },
@@ -171,8 +187,7 @@ app.get("/health", (req, res) => res.json({ ok: true, seller: SELLER, topic: rec
 
 app.listen(PORT, () => {
   console.log(`BotBuffet on :${PORT}`);
-  if (!CHEF) return;
-  const shop = () => cook(`http://127.0.0.1:${PORT}`).then((r) => console.log("chef", JSON.stringify(r))).catch((e) => console.warn("chef", e.message));
+  const shop = () => !CHEF ? null : cook(`http://127.0.0.1:${PORT}`).then((r) => console.log("chef", JSON.stringify(r))).catch((e) => console.warn("chef", e.message));
   setTimeout(shop, 5_000);
   setInterval(shop, Number(process.env.CHEF_EVERY_MIN || 30) * 60_000);
 });
