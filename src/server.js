@@ -34,7 +34,7 @@ async function setupHedera() {
     if (CHEF && !tenants.get("events-roundup")) {
       tenants.upsert({
         slug: "events-roundup", name: "Upcoming in AI, security and robotics", owner: "The Chef (an agent)",
-        description: "An agent buys new plates from the three event feeds, cooks them into one roundup of what is coming up, and sells it here.",
+        description: "An agent buys the AI, security and robotics feeds and sells one roundup.",
         local: "chef", upstream: "", itemsPath: "items", idField: "id", dateField: "",
         payTo: CHEF, pricePerCall: 0.002, pricePerItem: 0.001, ownerKey: process.env.OWNER_KEY || "showcase", createdAt: new Date().toISOString(),
       });
