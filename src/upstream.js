@@ -82,7 +82,9 @@ export async function fetchUpstream(tenant, { fresh = false } = {}) {
     signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw Object.assign(new Error(`upstream ${res.status}`), { status: 502 });
-  body = await res.json();
+  const text = await res.text();
+  if (text.length > 8_000_000) throw Object.assign(new Error("upstream response over 8 MB"), { status: 502 });
+  body = JSON.parse(text);
   }
   const { items } = findItems(body, tenant.itemsPath);
 
@@ -98,9 +100,9 @@ export async function fetchUpstream(tenant, { fresh = false } = {}) {
     let m = map[id];
     if (!m) {
       // Prefer the item's own publish time when the tenant names one; else the time we first saw it.
-      const own = tenant.dateField ? Date.parse(item[tenant.dateField]) : NaN;
-      const t = Number.isNaN(own) ? now : new Date(Math.min(own, Date.now())).toISOString();
-      m = map[id] = { first: t, changedAt: t, h, updates: 0 };
+      // changedAt is always when the gateway first saw it, so a backdated story still reaches
+      // every agent whose cursor is older than that moment.
+      m = map[id] = { first: now, changedAt: now, h, updates: 0 };
       changed = true;
     } else if (m.h !== h) {
       m.h = h; m.changedAt = now; m.updates += 1;
@@ -127,12 +129,14 @@ export function select(rows, query) {
   const since = query.since ? Date.parse(query.since) : NaN;
   const q = (query.q || "").toString().toLowerCase().trim();
   const fields = (query.fields || "").toString().split(",").map((s) => s.trim()).filter(Boolean);
-  const limit = Math.min(Number(query.limit) || 500, 1000);
+  const limit = Math.max(1, Math.min(Math.floor(Number(query.limit)) || 500, 1000));
   let out = rows;
-  if (!Number.isNaN(since)) out = out.filter((r) => Date.parse(r.changedAt) > since);
+  if (!Number.isNaN(since)) out = out.filter((r) => Date.parse(r.changedAt) > since).sort((a, b) => a.changedAt.localeCompare(b.changedAt));
   if (q) out = out.filter((r) => JSON.stringify(r.item).toLowerCase().includes(q));
+  const capped = out.length > limit;
   out = out.slice(0, limit);
   return {
+    capped,
     rows: out,
     fields,
     items: out.map((r) => (Number.isNaN(since) ? project(r.item, fields) : { _change: r.status, ...project(r.item, fields) })),
@@ -142,4 +146,11 @@ export function select(rows, query) {
 export function quote(tenant, count) {
   const usd = tenant.pricePerCall + tenant.pricePerItem * count;
   return Math.max(usd, 0.0001);
+}
+
+// Next cursor: the snapshot time, unless the page was capped; then the last delivered change,
+// so the next poll picks up exactly where this one stopped.
+export function nextCursor(snap, rows, query) {
+  const { capped } = select(snap.rows, { ...query, fields: "" });
+  return capped && rows.length ? rows[rows.length - 1].changedAt : snap.fetchedAt;
 }

@@ -7,7 +7,7 @@ import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { paymentMiddleware } from "@x402/express";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import { tenants, receipts } from "./store.js";
-import { fetchUpstream, select, quote, assertPublicUrl, findItems } from "./upstream.js";
+import { fetchUpstream, select, quote, assertPublicUrl, findItems, nextCursor } from "./upstream.js";
 import { initHcs, publishReceipt, receiptTopic, accountIdFor } from "./hedera.js";
 import { seedShowcase } from "./showcase.js";
 import { initChef, cook, ledger } from "./chef.js";
@@ -36,7 +36,7 @@ async function setupHedera() {
         slug: "events-roundup", name: "Upcoming in AI, security and robotics", owner: "The Chef (an agent)",
         description: "An agent buys the AI, security and robotics feeds and sells one roundup.",
         local: "chef", upstream: "", itemsPath: "items", idField: "id", dateField: "",
-        payTo: CHEF, pricePerCall: 0.002, pricePerItem: 0.001, ownerKey: process.env.OWNER_KEY || "showcase", createdAt: new Date().toISOString(),
+        payTo: CHEF, pricePerCall: 0.002, pricePerItem: 0.001, reserved: true, ownerKey: process.env.OWNER_KEY || crypto.randomBytes(16).toString("hex"), createdAt: new Date().toISOString(),
       });
     }
   }
@@ -51,6 +51,8 @@ app.set("trust proxy", true);
 // Public base URL, including the path prefix when served under prompt20.com/tools/botbuffet/.
 const baseUrl = (req) => `${req.protocol}://${req.get("x-forwarded-host") || req.get("host")}${req.get("x-forwarded-prefix") || ""}`;
 app.use(express.json({ limit: "32kb" }));
+// Behind the prompt20 proxy the public path carries a prefix; put it back so x402 names the real URL.
+app.use((req, res, next) => { const p = req.get("x-forwarded-prefix"); if (p && !req.originalUrl.startsWith(p)) req.originalUrl = p + req.originalUrl; next(); });
 app.use((req, res, next) => { res.set("access-control-allow-origin", "*"); res.set("access-control-expose-headers", "*"); next(); });
 app.use(express.static(path.resolve("public")));
 
@@ -137,7 +139,7 @@ app.get("/api/:slug/peek", async (req, res) => {
   try {
     const snap = await fetchUpstream(t);
     const { rows } = select(snap.rows, req.query);
-    res.json({ feed: t.slug, newItems: rows.length, total: snap.rows.length, price: usd(quote(t, rows.length)), cursor: snap.fetchedAt });
+    res.json({ feed: t.slug, newItems: rows.length, total: snap.rows.length, price: usd(quote(t, rows.length)), cursor: nextCursor(snap, rows, req.query) });
   } catch (e) { res.status(502).json({ error: String(e.message || e) }); }
 });
 
@@ -148,7 +150,7 @@ app.get("/api/:slug", async (req, res) => {
   try {
     const snap = await fetchUpstream(t);
     const { rows, items } = select(snap.rows, req.query);
-    const body = { feed: t.slug, count: items.length, cursor: snap.fetchedAt, since: req.query.since || null, items };
+    const body = { feed: t.slug, count: items.length, cursor: nextCursor(snap, rows, req.query), since: req.query.since || null, items };
     const json = JSON.stringify(body);
     res.set("x-content-sha256", crypto.createHash("sha256").update(json).digest("hex"));
     res.type("application/json").send(json);
@@ -185,7 +187,7 @@ app.post("/feeds", async (req, res) => {
     const slug = String(b.slug || "").toLowerCase();
     if (!/^[a-z0-9-]{3,40}$/.test(slug)) throw new Error("slug: 3 to 40 chars, a-z 0-9 -");
     const existing = tenants.get(slug);
-    if (existing && existing.ownerKey !== b.ownerKey) throw new Error("slug taken");
+    if (existing && (existing.reserved || !b.ownerKey || existing.ownerKey !== b.ownerKey)) throw new Error("that slug is taken");
     await assertPublicUrl(b.upstream);
     const payTo = await accountIdFor(String(b.payTo || ""));
     const perCall = Number(b.pricePerCall ?? 0.001), perItem = Number(b.pricePerItem ?? 0.0005);

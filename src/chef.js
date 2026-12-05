@@ -63,7 +63,9 @@ export async function cook(base) {
 // The dish: upcoming events across the three verticals, soonest first.
 export function roundup() {
   const today = new Date().toISOString().slice(0, 10);
-  return Object.values(state.pantry)
+  // Ids are unique per source feed, not across feeds: key the dish by feed and id.
+  return Object.entries(state.pantry)
+    .map(([key, e]) => ({ ...e, id: key }))
     .filter((e) => (e.end_date || e.start_date || "") >= today)
     .sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)))
     .map(({ _change, ...e }) => e);

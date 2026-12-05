@@ -1,6 +1,10 @@
 // The showcase: curated datasets from our own sites, metered through the same public /feeds path
 // any API owner uses. Added only if missing, so owner edits survive restarts.
+import crypto from "node:crypto";
 import { tenants } from "./store.js";
+
+// Showcase feeds are reserved: /feeds can never replace them, whatever key is sent.
+const OWNER = process.env.OWNER_KEY || crypto.randomBytes(16).toString("hex");
 
 const SHOWCASE = [
   { slug: "ai-events", name: "Flagship AI events", owner: "prompt20.com",
@@ -26,7 +30,7 @@ export function seedShowcase(payTo = "seller") {
   for (const s of SHOWCASE) {
     const cur = tenants.get(s.slug);
     // Keep owner-set prices and payee; refresh the showcase wording.
-    if (cur) { tenants.upsert({ ...cur, name: s.name, description: s.description }); continue; }
-    tenants.upsert({ pricePerCall: 0.001, pricePerItem: 0.0005, dateField: "", ...s, payTo, ownerKey: process.env.OWNER_KEY || "showcase", createdAt: new Date().toISOString() });
+    if (cur) { tenants.upsert({ ...cur, name: s.name, description: s.description, reserved: true, ownerKey: OWNER }); continue; }
+    tenants.upsert({ pricePerCall: 0.001, pricePerItem: 0.0005, dateField: "", ...s, payTo, reserved: true, ownerKey: OWNER, createdAt: new Date().toISOString() });
   }
 }
