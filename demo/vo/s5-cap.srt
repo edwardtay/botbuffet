@@ -1,0 +1,8 @@
+1
+00:00:00,050 --> 00:00:01,574
+Spending caps are built in.
+
+2
+00:00:01,574 --> 00:00:08,569
+The Malaysia events feed asks twenty five cents, over this agent's five cent cap, so it skips it and no money moves.
+

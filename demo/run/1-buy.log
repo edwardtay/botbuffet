@@ -1,0 +1,7 @@
+found gateway https://prompt20.com/tools/botbuffet via url
+02:24:51 buyer 0.0.11749949, gateway https://prompt20.com/tools/botbuffet, caps: $0.05/call, $0.5 total
+02:24:57 crypto-wire: bought 190 items for $0.0390 (tx 0.0.9185802@1796523887.117399039) e.g. "BitGo CEO质疑美国政府就重大密码学突破向科技公司通报：多部门均表示不知情"
+02:25:01 ai-events: bought 66 items for $0.0340 (tx 0.0.9185802@1796523893.270609427) e.g. "NeurIPS 2026 (Sydney)"
+02:25:23 crypto-wire: nothing new, paid $0
+02:25:24 ai-events: nothing new, paid $0
+02:25:24 spent $0.0730 vs $0.1460 for naive full polling (50% saved)

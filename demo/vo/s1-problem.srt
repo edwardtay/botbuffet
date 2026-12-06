@@ -1,0 +1,12 @@
+1
+00:00:00,050 --> 00:00:02,920
+AI agents poll APIs all day.
+
+2
+00:00:02,920 --> 00:00:11,490
+A curated events board or a news wire serves them for free, because API keys and monthly plans do not fit a bot that visits once.
+
+3
+00:00:11,490 --> 00:00:18,906
+And the gateways that do charge agents bill per call, so an agent pays the same for zero new items as for fifty.
+

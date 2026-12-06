@@ -1,0 +1,20 @@
+1
+00:00:00,050 --> 00:00:01,850
+Here is the owner side.
+
+2
+00:00:01,850 --> 00:00:07,584
+I pick an API, the GitHub releases list for Node.js, and press Let's cook.
+
+3
+00:00:07,584 --> 00:00:17,848
+BotBuffet finds the list of items by itself and shows what an agent would pay: under two cents the first time, then a fraction of a cent for every ten new releases.
+
+4
+00:00:17,848 --> 00:00:22,139
+I pick a price per item, give the Hedera account to be paid, and serve it.
+
+5
+00:00:22,139 --> 00:00:28,461
+The API is now a paid endpoint for agents, and the original API is untouched.
+

@@ -2,3 +2,7 @@ node_modules
 .env
 .env.local
 data/
+demo/take*/
+demo/*.mp4
+demo/*.log
+demo/owner-key.json

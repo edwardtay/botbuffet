@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;height:100%;background:#eef2f7;font-family:"Roboto Mono",ui-monospace,monospace}
+.win{position:absolute;left:70px;right:70px;top:60px;bottom:150px;background:#fff;border:3px solid #334155;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:2px solid #e2e8f0;background:#f8fafc;font-size:20px;color:#475569}
+.dot{width:14px;height:14px;border-radius:50%;background:#cbd5e1}
+.bar .lbl{margin-left:auto;font-size:18px;color:#9a3412;background:#fff7ed;border:2px solid #fdba74;border-radius:999px;padding:4px 14px}
+.out{padding:26px 32px;font-size:25px;line-height:1.6;color:#0f172a;overflow:hidden;flex:1;display:flex;flex-direction:column;justify-content:flex-end}
+.out div{white-space:pre-wrap;overflow-wrap:break-word}
+.cmd{color:#0f172a;font-weight:700}.cmd::before{content:"$ ";color:#ea580c}
+.dim{color:#64748b}.buy{color:#166534;font-weight:700}.zero{color:#1d4ed8;font-weight:700}.cap{color:#b91c1c;font-weight:700}.gap{color:#94a3b8;font-style:italic}
+.caret{display:inline-block;width:12px;height:26px;background:#0f172a;vertical-align:-4px;animation:b 1s steps(1) infinite}@keyframes b{50%{opacity:0}}
+</style></head><body><div class="win"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span>buyer agent · scripts/agent.mjs</span><span class="lbl">Recorded run on Hedera testnet, 6 Dec 2026 · pauses shortened</span></div><div class="out" id="o"></div></div>
+<script>
+const o = document.getElementById("o");
+window.clearTerm = () => { o.innerHTML = ""; };
+window.typeCmd = async (t, ms = 28) => {
+  const d = document.createElement("div"); d.className = "cmd"; o.appendChild(d);
+  const c = document.createElement("span"); c.className = "caret";
+  for (let i = 1; i <= t.length; i++) { d.textContent = t.slice(0, i); d.appendChild(c); await new Promise((r) => setTimeout(r, ms)); }
+  c.remove();
+};
+window.line = (t, cls = "") => { const d = document.createElement("div"); d.className = cls; d.textContent = t; o.appendChild(d); };
+</script></body></html>

@@ -1,0 +1,12 @@
+1
+00:00:00,050 --> 00:00:05,432
+Our own sites are the first tenants: curated events boards and a crypto news wire.
+
+2
+00:00:05,432 --> 00:00:10,204
+Agents pay only for what is new, and API owners get paid for serving them.
+
+3
+00:00:10,204 --> 00:00:13,437
+BotBuffet, live on prompt20.com.
+

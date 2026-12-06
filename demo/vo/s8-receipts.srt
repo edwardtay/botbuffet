@@ -1,0 +1,8 @@
+1
+00:00:00,050 --> 00:00:10,612
+Each sale writes a receipt to a Hedera Consensus Service topic: the payment, the buyer, the feed, the item count, and a SHA-256 of exactly what was delivered.
+
+2
+00:00:10,612 --> 00:00:16,550
+The gateway rebuilds its own records from this topic, so the public ledger is the source of truth.
+

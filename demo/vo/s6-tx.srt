@@ -1,0 +1,8 @@
+1
+00:00:00,050 --> 00:00:04,350
+Every purchase is a real USDC transfer on Hedera testnet.
+
+2
+00:00:04,350 --> 00:00:11,887
+Here is the first one on HashScan: zero point zero three nine USDC from the buyer's account to the seller's.
+

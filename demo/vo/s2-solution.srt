@@ -1,0 +1,12 @@
+1
+00:00:00,050 --> 00:00:02,067
+BotBuffet fixes both.
+
+2
+00:00:02,067 --> 00:00:08,762
+You charge AI agents per new item from your API, paid in USDC on Hedera through x402.
+
+3
+00:00:08,762 --> 00:00:13,100
+Agents check for free what is new, and an empty check costs nothing.
+

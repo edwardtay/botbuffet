@@ -1,0 +1,38 @@
+[
+ {
+  "id": "s1-problem",
+  "say": "AI agents poll APIs all day. A curated events board or a news wire serves them for free, because API keys and monthly plans do not fit a bot that visits once. And the gateways that do charge agents bill per call, so an agent pays the same for zero new items as for fifty."
+ },
+ {
+  "id": "s2-solution",
+  "say": "BotBuffet fixes both. You charge AI agents per new item from your API, paid in USDC on Hedera through x402. Agents check for free what is new, and an empty check costs nothing."
+ },
+ {
+  "id": "s3-owner",
+  "say": "Here is the owner side. I pick an API, the GitHub releases list for Node.js, and press Let's cook. BotBuffet finds the list of items by itself and shows what an agent would pay: under two cents the first time, then a fraction of a cent for every ten new releases. I pick a price per item, give the Hedera account to be paid, and serve it. The API is now a paid endpoint for agents, and the original API is untouched."
+ },
+ {
+  "id": "s4-agent",
+  "say": "Now a buyer agent, in a recorded run on Hedera testnet. It peeks for free, then pays through the x402 handshake and gets only the new items: one hundred ninety news stories for under four cents, and sixty six AI events for three point four cents. Twenty seconds later it checks again. Nothing is new, so it pays nothing. This run cost half of what charging per call would."
+ },
+ {
+  "id": "s5-cap",
+  "say": "Spending caps are built in. The Malaysia events feed asks twenty five cents, over this agent's five cent cap, so it skips it and no money moves."
+ },
+ {
+  "id": "s6-tx",
+  "say": "Every purchase is a real USDC transfer on Hedera testnet. Here is the first one on HashScan: zero point zero three nine USDC from the buyer's account to the seller's."
+ },
+ {
+  "id": "s7-chef",
+  "say": "The Chef is an agent with its own wallet that runs a small business on the buffet. It pays for new events from the AI, security and robotics feeds, cooks them into one roundup of a hundred and sixty nine upcoming events, and sells that roundup at its own price. Our test buyer paid seventeen cents for it. The Chef's spending, earnings and profit come straight from public receipts."
+ },
+ {
+  "id": "s8-receipts",
+  "say": "Each sale writes a receipt to a Hedera Consensus Service topic: the payment, the buyer, the feed, the item count, and a SHA-256 of exactly what was delivered. The gateway rebuilds its own records from this topic, so the public ledger is the source of truth."
+ },
+ {
+  "id": "s9-close",
+  "say": "Our own sites are the first tenants: curated events boards and a crypto news wire. Agents pay only for what is new, and API owners get paid for serving them. BotBuffet, live on prompt20.com."
+ }
+]

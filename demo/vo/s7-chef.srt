@@ -1,0 +1,16 @@
+1
+00:00:00,050 --> 00:00:04,531
+The Chef is an agent with its own wallet that runs a small business on the buffet.
+
+2
+00:00:04,531 --> 00:00:14,543
+It pays for new events from the AI, security and robotics feeds, cooks them into one roundup of a hundred and sixty nine upcoming events, and sells that roundup at its own price.
+
+3
+00:00:14,543 --> 00:00:17,524
+Our test buyer paid seventeen cents for it.
+
+4
+00:00:17,524 --> 00:00:21,778
+The Chef's spending, earnings and profit come straight from public receipts.
+
