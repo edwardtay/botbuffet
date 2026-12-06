@@ -177,6 +177,9 @@
       td:first-child{min-width:170px}
     }
     /* motion: quiet, short, once; nothing moves for reduced-motion users */
+    a.ensn span{white-space:nowrap}
+    a.ensn{display:inline-block;max-width:100%;font-size:11.5px;font-weight:700;color:#1d4ed8;text-decoration:none;border:2px solid #bfdbfe;background:#eff6ff;border-radius:999px;padding:1px 9px;overflow-wrap:break-word}
+    a.ensn:hover{border-color:#1d4ed8}
     .live-dot{position:relative;width:7px;height:7px;border-radius:50%;background:#16a34a;flex:none}
     .cl-lid,.cl-steam{transform-box:fill-box}
     .cl-lid{transform-origin:0% 100%}
@@ -359,14 +362,14 @@
         </ul>
       </div>
       <div class="card" id="ens-card" style="margin-top:12px">
-        <p style="margin:0 0 8px"><strong>Find us by name.</strong> Agents can start from <a href="https://sepolia.app.ens.domains/botbuffet.eth" rel="noopener">botbuffet.eth</a> on ENS (Sepolia). Its text records name the gateway, the payment network and the receipts topic, and the sample agent refuses to pay if the gateway's catalog disagrees with them. Read live from Sepolia just now:</p>
+        <p style="margin:0 0 8px"><strong>Find us by name.</strong> Agents start from <a href="https://sepolia.app.ens.domains/botbuffet.eth" rel="noopener">botbuffet.eth</a> on ENS (Sepolia). Its text records name the gateway, the payment network and the receipts topic. Every feed is a subname, such as <code>crypto-wire.botbuffet.eth</code>, whose HBAR address record says who must be paid; the sample agent and the Chef refuse any 402 whose payee differs. The Chef is <a href="https://sepolia.app.ens.domains/chef.botbuffet.eth" rel="noopener">chef.botbuffet.eth</a> and writes its own sources there with its own key. Read live from Sepolia just now:</p>
         <ul class="plain" id="ens-recs">
           <li><code>url</code>: <span data-k="url">resolving…</span></li>
           <li><code>x402.catalog</code>: <span data-k="x402.catalog">resolving…</span></li>
           <li><code>x402.network</code>: <span data-k="x402.network">resolving…</span></li>
           <li><code>x402.receipts</code>: <span data-k="x402.receipts">resolving…</span></li>
         </ul>
-        <p style="margin:8px 0 0"><code>node scripts/agent.mjs botbuffet.eth crypto-wire</code></p>
+        <p style="margin:8px 0 0"><code>node scripts/agent.mjs botbuffet.eth crypto-wire</code> resolves the gateway, then <code>crypto-wire.botbuffet.eth</code> for the payee, then pays.</p>
       </div>
     </section>
       </div>
@@ -416,6 +419,9 @@
     catch { $("#feeds").innerHTML = '<p class="empty">Could not reach the buffet right now. Try again in a minute.</p>'; return; }
     const day = new Date(Date.now() - 864e5).toISOString();
     $("#nfeeds").textContent = cat.feeds.length;
+    const order = ["ai-events", "security-events", "robotics-events", "malaysia-events", "crypto-wire", "events-roundup"];
+    const rank = (f) => { const i = order.indexOf(f.slug); return i < 0 ? order.length : i; };
+    cat.feeds.sort((a, b) => rank(a) - rank(b));
     $("#feeds").innerHTML = cat.feeds.map((f) => `
       <div class="feed" id="f-${esc(f.slug)}">
         <div class="top"><h3>${esc(f.name)}</h3><span class="owner">${esc(f.owner)}</span></div>
@@ -425,7 +431,7 @@
           <div class="fst"><b data-k="day">…</b>new in 24h</div>
           <div class="fst"><b data-k="price">…</b>for those</div>
         </div>
-        <div class="foot"><span class="pill">$${esc(f.pricing.perCall)} + $${esc(f.pricing.perItem)}/item</span> <code>/api/${esc(f.slug)}</code></div>
+        <div class="foot"><span class="pill">$${esc(f.pricing.perCall)} + $${esc(f.pricing.perItem)}/item</span> ${f.ens ? `<a class="ensn" href="https://sepolia.app.ens.domains/${esc(f.ens)}" rel="noopener" title="This feed's ENS name: its HBAR address record says who must be paid">${f.ens.split(".").map((x) => `<span>${esc(x)}</span>`).join("<wbr>.")}</a>` : `<code>/api/${esc(f.slug)}</code>`}</div>
       </div>`).join("");
     reveal("#feeds .feed");
     for (const f of cat.feeds) {

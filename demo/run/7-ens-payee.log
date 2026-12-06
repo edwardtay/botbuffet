@@ -1,0 +1,8 @@
+found gateway https://prompt20.com/tools/botbuffet via ENS botbuffet.eth (Sepolia), receipts topic 0.0.11749953
+ENS records match the gateway: hedera:testnet, receipts 0.0.11749953
+07:30:55 buyer 0.0.11749949, gateway https://prompt20.com/tools/botbuffet, caps: $0.05/call, $0.5 total
+07:30:57 hn-search-by-date: hn-search-by-date.botbuffet.eth says pay 0.0.11749946
+07:31:01 hn-search-by-date: bought 16 items for $0.0170 (tx 0.0.9185802@1796542253.104363163) e.g. "Minisign 2 Is Here"
+07:31:02 crypto-wire: crypto-wire.botbuffet.eth says pay 0.0.11749946
+07:31:06 crypto-wire: bought 190 items for $0.0390 (tx 0.0.9185802@1796542259.773046025) e.g. "🏴 How AI Breaks Crypto"
+07:31:06 spent $0.0560; buying every full list each round would have cost $0.0600

@@ -11,6 +11,7 @@ import { ExactHederaScheme } from "@x402/hedera/exact/client";
 import { PrivateKey } from "@hiero-ledger/sdk";
 import { accountIdFor } from "./hedera.js";
 import { receipts } from "./store.js";
+import { ENS_NAME, resolveFeed, publishText } from "./ens.js";
 
 const FILE = path.join(process.env.DATA_DIR || path.resolve("data"), "chef.json");
 const SOURCES = [
@@ -25,6 +26,7 @@ const load = () => { try { return JSON.parse(fs.readFileSync(FILE, "utf8")); } c
 const save = (s) => fs.writeFileSync(FILE, JSON.stringify(s));
 let state = load();
 let payFetch = null;
+let expectPayTo = null;
 export let chefAccount = null;
 
 export async function initChef() {
@@ -32,7 +34,8 @@ export async function initChef() {
   chefAccount = await accountIdFor(process.env.CHEF_EVM);
   const signer = createClientHederaSigner(chefAccount, PrivateKey.fromStringECDSA(process.env.CHEF_KEY), { network: "hedera:testnet" });
   // Cap on the 402 terms themselves, so a price that moved after the peek can never overspend.
-  const cap = (version, reqs) => reqs.filter((r) => Number(r.amount ?? Infinity) / 1e6 <= MAX_INPUT_PER_CALL);
+  // and on the payee: when the feed's ENS name says who must be paid, any other payTo is refused.
+  const cap = (version, reqs) => reqs.filter((r) => Number(r.amount ?? Infinity) / 1e6 <= MAX_INPUT_PER_CALL && (!expectPayTo || r.payTo === expectPayTo));
   payFetch = wrapFetchWithPayment(fetch, new x402Client().register("hedera:*", new ExactHederaScheme(signer)).registerPolicy(cap));
   return chefAccount;
 }
@@ -48,6 +51,8 @@ export async function cook(base) {
     if (!peek.newItems) { log.push(`${s.feed}: nothing new`); continue; }
     const price = Number(String(peek.price).replace("$", ""));
     if (price > MAX_INPUT_PER_CALL) { log.push(`${s.feed}: ${peek.price} over cap`); continue; }
+    const named = await resolveFeed(`${s.feed}.${ENS_NAME}`).catch(() => ({}));
+    expectPayTo = named.payTo || null;
     let res;
     try { res = await payFetch(`${base}/api/${s.feed}?${qs}`); }
     catch (e) { log.push(`${s.feed}: refused to pay (${e.message})`); continue; }
@@ -64,6 +69,11 @@ export async function cook(base) {
     log.push(`${s.feed}: bought ${body.count} for ${peek.price}`);
   }
   save(state);
+  // The Chef states its own inputs on its own name, signed with its own key.
+  const sources = SOURCES.map((x) => `${x.feed}.${ENS_NAME}`).join(",");
+  await publishText(process.env.CHEF_KEY, `chef.${ENS_NAME}`, "agent.sources", sources)
+    .then((r) => r?.tx && log.push(`ens: agent.sources set in ${r.tx}`))
+    .catch((e) => log.push(`ens: ${e.shortMessage || e.message}`));
   return { log };
 }
 

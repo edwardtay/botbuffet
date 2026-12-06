@@ -12,6 +12,7 @@ import { fetchUpstream, select, quote, assertPublicUrl, findItems, nextCursor, p
 import { initHcs, publishReceipt, receiptTopic, accountIdFor, readReceipts } from "./hedera.js";
 import { seedShowcase } from "./showcase.js";
 import { initChef, cook, ledger } from "./chef.js";
+import { ENS_NAME, publishFeed } from "./ens.js";
 
 const PORT = Number(process.env.PORT || 4020);
 const NETWORK = "hedera:testnet";
@@ -59,6 +60,25 @@ if (receiptTopic()) await syncReceipts();
 if (!ready) { const t = setInterval(async () => { if (await setupHedera()) { clearInterval(t); await syncReceipts(); } }, 60_000); }
 const payToOf = (t) => (!t || t.payTo === "seller" ? SELLER : t.payTo);
 
+// Every feed gets its own ENS name, <feed>.botbuffet.eth, whose HBAR address record says who must be paid.
+// The gateway key writes these records (one queue, so transactions never race); buyer agents check the
+// 402's payee against them before paying.
+const PUBLIC_URL = (process.env.PUBLIC_URL || "https://prompt20.com/tools/botbuffet").replace(/\/$/, "");
+let ensQueue = Promise.resolve();
+function ensPublish(t) {
+  if (!t || !SELLER) return;
+  ensQueue = ensQueue.then(async () => {
+    const r = await publishFeed(process.env.SELLER_KEY, { ...t, payTo: payToOf(t), url: t.url || `${PUBLIC_URL}/api/${t.slug}` });
+    if (r && tenants.get(t.slug)) { tenants.upsert({ ...tenants.get(t.slug), ens: r.name }); }
+    if (r) console.log(`ens ${r.name}${r.tx ? ` set in ${r.tx}` : " up to date"}`);
+  }).catch((e) => console.warn(`ens ${t.slug}: ${e.shortMessage || e.message}`));
+}
+if (ready) {
+  for (const t of tenants.all()) ensPublish(t);
+  const r = tenants.get("events-roundup");
+  if (r) ensPublish({ ...r, slug: "chef", url: `${PUBLIC_URL}/api/events-roundup`, name: "The Chef", description: "An agent with its own wallet: buys the AI, security and robotics feeds and sells events-roundup." });
+}
+
 const app = express();
 // One proxy hop (the CapRover nginx) sits in front; req.ip is the address it saw.
 app.set("trust proxy", 1);
@@ -100,6 +120,8 @@ resourceServer.onAfterSettle(async (ctx) => {
     amount: ctx.requirements.amount,
     asset: ctx.requirements.asset,
     feed: body.feed,
+    ens: tenants.get(body.feed)?.ens || undefined,
+    payTo: ctx.requirements.payTo,
     items: body.count,
     since: body.since ?? null,
     cursor: body.cursor,
@@ -145,7 +167,7 @@ app.get("/catalog", (req, res) => {
     asset: "USDC (0.0.429274)",
     receiptsTopic: receiptTopic(),
     feeds: tenants.all().map((t) => ({
-      slug: t.slug, name: t.name, description: t.description, owner: t.owner,
+      slug: t.slug, ens: t.ens || null, name: t.name, description: t.description, owner: t.owner,
       pricing: { perCall: t.pricePerCall, perItem: t.pricePerItem, currency: "USD" },
       peek: `${base}/api/${t.slug}/peek`, fetch: `${base}/api/${t.slug}`,
       params: ["since (ISO cursor)", "fields (comma list)", "q (text filter)", "limit"],
@@ -244,7 +266,8 @@ app.post("/feeds", async (req, res) => {
       idField: b.idField || "", dateField: b.dateField || "", payTo, pricePerCall: perCall, pricePerItem: perItem,
       ownerKey: b.ownerKey || crypto.randomBytes(12).toString("hex"), createdAt: new Date().toISOString(),
     });
-    res.json({ ok: true, items: found.items.length, itemsPath: found.itemsPath, fetch: `/api/${slug}`, peek: `/api/${slug}/peek`, ownerKey: t.ownerKey });
+    ensPublish(t);
+    res.json({ ok: true, ens: `${slug}.${ENS_NAME}`, items: found.items.length, itemsPath: found.itemsPath, fetch: `/api/${slug}`, peek: `/api/${slug}/peek`, ownerKey: t.ownerKey });
   } catch (e) { res.status(400).json({ error: String(e.message || e) }); }
 });
 

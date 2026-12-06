@@ -1,0 +1,7 @@
+found gateway https://prompt20.com/tools/botbuffet via ENS botbuffet.eth (Sepolia), receipts topic 0.0.11749953
+ENS records match the gateway: hedera:testnet, receipts 0.0.11749953
+07:31:36 buyer 0.0.11749949, gateway https://prompt20.com/tools/botbuffet, caps: $0.05/call, $0.5 total
+07:31:37 github-releases: github-releases.botbuffet.eth says pay 0.0.11749949
+  402 asks to pay 0.0.11749946, but the feed's ENS name says 0.0.11749949: refused
+07:31:37 github-releases: refused to pay (Failed to create payment payload: All payment requirements were filtered out by policies for x402 version: 2)
+07:31:37 spent $0.0000; buying every full list each round would have cost $0.0160

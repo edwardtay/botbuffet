@@ -88,19 +88,38 @@ npm start                              # gateway on :4020, creates the HCS recei
 node scripts/agent.mjs http://localhost:4020 crypto-wire,ai-events 3 20
 ```
 
-## Find it by name: botbuffet.eth
+## Names on ENS: who to find, who to pay
 
-The gateway is registered as `botbuffet.eth` on ENS (ENSv2, Sepolia). Its text records are `url`, `x402.catalog`, `x402.network` (`hedera:testnet`) and `x402.receipts` (`0.0.11749953`). An agent can start from the name alone:
+BotBuffet lives on ENS (ENSv2, Sepolia) as `botbuffet.eth`, and every feed is a subname of it.
+
+| Name | Records | Written by |
+|---|---|---|
+| `botbuffet.eth` | `url`, `x402.catalog`, `x402.network` (`hedera:testnet`), `x402.receipts` (`0.0.11749953`) | the owner |
+| `<feed>.botbuffet.eth` | HBAR address (coin type 3030): the account that must be paid; `url`, `description`, `x402.price` | the gateway key, when a feed is registered |
+| `chef.botbuffet.eth` | HBAR address of the Chef's wallet; `agent.sources`: the three feed names it buys | the gateway key; `agent.sources` by the Chef's own key |
+
+An agent needs only the name:
 
 ```sh
-node scripts/agent.mjs botbuffet.eth github-releases,hn-search-by-date
+node scripts/agent.mjs botbuffet.eth hn-search-by-date,crypto-wire
 ```
 
-The agent resolves the records (`src/ens.js`), then checks them against what the gateway's own catalog claims. If the payment network or the receipts topic differ, it pays nothing, so a spoofed or hijacked URL cannot move payments to another network or point at another receipts trail. Run log: `demo/run/5-ens.log` (bought 30 Node.js releases for $0.016 and 20 Hacker News stories for $0.021, then paid $0 on the recheck) and `demo/run/6-ens-check.log` (the check passing). The live page reads the same records from Sepolia in the browser, under "For agents".
+1. It resolves `botbuffet.eth` and checks the records against the gateway's own catalog. If the payment network or the receipts topic differ, it pays nothing.
+2. For each feed it resolves `<feed>.botbuffet.eth` and reads who must be paid.
+3. It pays only if the x402 402 asks to pay that same account. Neither a spoofed URL nor the gateway itself can redirect a seller's money.
+
+The Chef buys its inputs the same way, and it publishes its own sources on `chef.botbuffet.eth`. The owner granted it a PermissionedResolver role for that one text key: when it tried to set `url`, the resolver reverted.
+
+Live runs on testnet:
+- `demo/run/7-ens-payee.log`: each feed name named the payee and the 402 agreed, so it bought 16 new Hacker News stories for $0.017 and 190 crypto stories for $0.039.
+- `demo/run/8-ens-refused.log`: we pointed `github-releases.botbuffet.eth` at another account for one run. The 402 still asked to pay the seller, so the agent refused, paid $0, and we restored the record.
+- `demo/run/5-ens.log` and `6-ens-check.log`: earlier runs resolving the gateway from the name.
+
+Code: `src/ens.js` (resolution, HBAR address encoding, record writes), `scripts/agent.mjs` (the payee check), `src/chef.js` (the Chef's check and its own record), `src/server.js` (`ensPublish`), `scripts/ens-grant.mjs` (the owner's one role-grant transaction, simulated before signing).
 
 ## Stack
 
-Node and Express, `@x402/express` and `@x402/hedera` 2.33 with the x402.org facilitator on `hedera:testnet`, `@hiero-ledger/sdk` for the HCS topic, viem for the ENS lookup. Hedera testnet USDC is token `0.0.429274`.
+Node and Express, `@x402/express` and `@x402/hedera` 2.33 with the x402.org facilitator on `hedera:testnet`, `@hiero-ledger/sdk` for the HCS topic, viem for ENS (ENSv2 on Sepolia: resolution, HBAR address records, record writes). Hedera testnet USDC is token `0.0.429274`.
 
 ## Built during ETHGlobal Agentic Markets
 

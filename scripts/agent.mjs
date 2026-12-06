@@ -9,7 +9,7 @@ import { createClientHederaSigner } from "@x402/hedera";
 import { ExactHederaScheme } from "@x402/hedera/exact/client";
 import { PrivateKey } from "@hiero-ledger/sdk";
 import { accountIdFor } from "../src/hedera.js";
-import { resolveGateway } from "../src/ens.js";
+import { resolveGateway, resolveFeed } from "../src/ens.js";
 
 const [target = process.env.GATEWAY || "http://localhost:4020", feedArg = "crypto-wire,ai-events", roundsArg = "3", gapArg = "20"] = process.argv.slice(2);
 const MAX_PER_CALL = Number(process.env.MAX_PER_CALL || 0.05);
@@ -34,10 +34,11 @@ const key = process.env.BUYER_KEY, evm = process.env.BUYER_EVM;
 const account = await accountIdFor(evm);
 const signer = createClientHederaSigner(account, PrivateKey.fromStringECDSA(key), { network: "hedera:testnet" });
 // The cap is enforced on the terms the 402 actually asks for: the peek price is only a quote.
-let lastCharge = 0, spentSoFar = 0;
+let lastCharge = 0, spentSoFar = 0, expectPayTo = null;
 const capPolicy = (version, reqs) => reqs.filter((r) => {
   const usd = Number(r.amount ?? r.maxAmountRequired ?? Infinity) / 1e6;
   if (usd > MAX_PER_CALL || spentSoFar + usd > BUDGET) return false;
+  if (expectPayTo && r.payTo !== expectPayTo) { console.log(`  402 asks to pay ${r.payTo}, but the feed's ENS name says ${expectPayTo}: refused`); return false; }
   lastCharge = usd;
   return true;
 });
@@ -60,6 +61,13 @@ for (let round = 1; round <= Number(roundsArg); round++) {
     if (!peek.newItems) { log(`${feed}: nothing new, paid $0`); state.cursors[feed] = peek.cursor; continue; }
     const price = money(peek.price);
     if (price > MAX_PER_CALL || spent + price > BUDGET) { log(`${feed}: ${peek.newItems} new at ${peek.price}, over cap, skipped`); continue; }
+    // Found by name: the feed's own ENS name must say who gets paid, and the 402 must agree.
+    if (found.name) {
+      const named = await resolveFeed(`${feed}.${found.name}`);
+      if (!named.payTo) { log(`${feed}: ${feed}.${found.name} has no HBAR address record, skipped`); continue; }
+      expectPayTo = named.payTo;
+      log(`${feed}: ${named.name} says pay ${named.payTo}`);
+    }
     let res;
     lastCharge = 0;
     try { res = await payFetch(`${gateway}/api/${feed}${qs}`); }
