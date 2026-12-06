@@ -13,7 +13,7 @@
  },
  {
   "id": "s4-agent",
-  "say": "Now a buyer agent, in a recorded run on Hedera testnet. It peeks for free, then pays through the x402 handshake and gets only the new items: one hundred ninety news stories for under four cents, and sixty six AI events for three point four cents. Twenty seconds later it checks again. Nothing is new, so it pays nothing. This run cost half of what charging per call would."
+  "say": "Now a buyer agent, in a recorded run on Hedera testnet. It peeks for free, then pays through the x402 handshake and gets only the new items: one hundred ninety news stories for under four cents, and sixty six AI events for three point four cents. Twenty seconds later it checks again. Nothing is new, so it pays nothing. Buying both full lists again would have cost another seven cents."
  },
  {
   "id": "s5-cap",
@@ -21,7 +21,7 @@
  },
  {
   "id": "s6-tx",
-  "say": "Every purchase is a real USDC transfer on Hedera testnet. Here is the first one on HashScan: zero point zero three nine USDC from the buyer's account to the seller's."
+  "say": "Every purchase is a real USDC transfer on Hedera testnet. Here is the crypto wire purchase on HashScan: zero point zero three nine USDC from the buyer's account to the seller's."
  },
  {
   "id": "s7-chef",

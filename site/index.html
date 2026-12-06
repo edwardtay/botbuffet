@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>BotBuffet: you cook the data, agents pay to eat | Prompt20</title>
+  <meta name="description" content="Turn any JSON API into a buffet AI agents pay for by the plate. Agents peek for free, pay in USDC on Hedera via x402 only for new items, and every sale gets a public receipt." />
+  <link rel="canonical" href="https://prompt20.com/tools/botbuffet/" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <meta property="og:title" content="BotBuffet: you cook the data, agents pay to eat | Prompt20" />
+  <meta property="og:description" content="Agents peek for free and pay in USDC on Hedera only for new or changed items. Every sale leaves a public receipt on Hedera Consensus Service." />
+  <meta property="og:image" content="https://prompt20.com/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:type" content="image/png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://prompt20.com/og.png" />
+  <meta property="og:url" content="https://prompt20.com/tools/botbuffet/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Prompt20" />
+  <link rel="stylesheet" href="/tools/tool.css?v=footer2" />
+  <link rel="stylesheet" href="/tools/splash.css" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "BotBuffet", "url": "https://prompt20.com/tools/botbuffet/", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (runs in the browser)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "description": "A gateway that turns any JSON API into a buffet AI agents pay for by the plate. Agents peek for free at how many items are new since their cursor and the price, then pay in USDC on Hedera via x402 only for new or changed items. Each sale writes a public receipt (payment transaction, item count, cursor and SHA-256 of the response) to a Hedera Consensus Service topic.", "creator": {"@type": "Organization", "name": "Prompt20", "url": "https://prompt20.com"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Prompt20", "item": "https://prompt20.com/"}, {"@type": "ListItem", "position": 2, "name": "Tools", "item": "https://prompt20.com/tools/"}, {"@type": "ListItem", "position": 3, "name": "BotBuffet", "item": "https://prompt20.com/tools/botbuffet/"}]}</script>
+  <style>
+    :root{--green:#047857;--amber:#b45309;--red:#b91c1c;--sp-top:80px;--bb-line:var(--border-2)}
+    .wrap.sp-wrap{max-width:none;padding:0 0 56px}
+    .mono,code{font-family:var(--mono)}
+    code{font-size:12px;background:#f1f5f9;padding:1px 5px;border-radius:4px;overflow-wrap:break-word}
+    .sp-ctrl .sp-cta{align-self:flex-start}
+    /* stage: per call vs per item tiles, feeds grid */
+    .vt .vt-v{min-height:1.1em}
+    .feeds{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;align-content:start}
+    .feed{min-width:0;border:2px solid var(--bb-line);border-radius:12px;background:#fff;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+    .feed .top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;align-items:baseline;min-width:0}
+    .feed h3{margin:0;font-size:14px;line-height:1.3;overflow-wrap:break-word;min-width:0}
+    .feed .owner{font-size:12px;color:var(--dim);overflow-wrap:break-word;min-width:0}
+    .feed p{margin:0;font-size:12.5px;line-height:1.45;color:var(--muted);overflow-wrap:break-word}
+    .feed .fstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px;font-size:11.5px;color:var(--dim)}
+    .feed .fst b{display:block;font-size:18px;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .feed .foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:auto;padding-top:4px}
+    .pill{display:inline-flex;align-items:center;border:2px solid var(--accent);color:#9a3412;background:#fff7ed;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+    .empty{padding:24px;text-align:center;color:var(--dim);font-size:13px}
+    /* paste flow */
+    .stepn{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;background:var(--sp-ink);color:#fff;font-size:11px;font-weight:800;margin-right:6px;vertical-align:1px}
+    .adv summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--muted);padding:2px 0}
+    .adv input{margin-top:6px}
+    .add[hidden]{display:none}
+    #add{margin-top:16px;padding-top:14px;border-top:2px solid var(--bb-line)}
+    .try p{margin:0 0 10px;font-size:13px;color:var(--muted)}
+    .tries{display:flex;flex-wrap:wrap;gap:8px}
+    .tries button{font:inherit;font-size:13px;font-weight:700;padding:8px 12px;border:2px solid var(--bb-line);border-radius:999px;background:#fff;color:var(--text);cursor:pointer}
+    .tries button:hover{border-color:var(--accent)}
+    .pvh{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+    .pvh .k{border:2px solid var(--bb-line);border-radius:10px;padding:10px 12px;background:#fff;min-width:0}
+    .pvh .k b{display:block;font-size:20px;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
+    .pvh .k span{font-size:12px;color:var(--dim)}
+    .flds{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+    .flds code{font-size:12px}
+    pre.sample{margin:0;max-height:300px;overflow:auto;background:#fff;border:2px solid var(--bb-line);border-radius:10px;padding:12px;font-size:12px;white-space:pre-wrap;overflow-wrap:break-word}
+    .err{color:var(--red);font-size:13px;margin:0}
+    .live h3{margin:0 0 8px;font-size:15px}
+    .live dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;margin:0 0 12px;font-size:13px}
+    .live dt{font-weight:700;color:var(--muted);white-space:nowrap}
+    .live dd{margin:0;min-width:0;overflow-wrap:break-word}
+    .cmp{margin-bottom:12px}
+    @media (max-width:640px){ .pvh{grid-template-columns:minmax(0,1fr)} }
+    .steph{display:flex;align-items:center;margin:0;font-size:14px}
+    .hint{font-weight:400;font-size:12px;color:var(--dim)}
+    .hint a{color:var(--amber);font-weight:700}
+    .adv{display:flex;flex-direction:column;gap:10px}
+    .adv[open] label{margin-top:8px}
+    .lbl2{margin:12px 0 6px;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+    ol.how{margin:0;padding-left:20px;font-size:13px;color:var(--text)} ol.how li{margin:3px 0}
+    a.sp-chip{text-decoration:none;color:inherit}
+    @media (min-width:1024px){ .sp-hero.sp-ctrl-first{height:auto;min-height:calc(100svh - var(--sp-top) - 6px)} .sp-ctrl{overflow:visible} }
+    .pvs{margin:0 0 12px;font-size:15px;line-height:1.5}
+    .presets{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+    .presets legend{font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:6px;padding:0}
+    .presets label{flex-direction:row;cursor:pointer;position:relative}
+    .presets input{position:absolute;left:0;top:0;opacity:0;width:1px;height:1px;margin:0}
+    .presets span{display:inline-block;padding:7px 12px;border:2px solid var(--bb-line);border-radius:999px;font-weight:700;font-size:13px;color:var(--text);font-variant-numeric:tabular-nums}
+    .presets input:checked+span{border-color:var(--accent);background:#fff7ed;color:#9a3412}
+    .presets input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+    ol.flow{list-style:none;margin:0 0 16px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;counter-reset:f}
+    ol.flow li{border:2px solid var(--bb-line);border-radius:12px;padding:12px;background:#fff;counter-increment:f;min-width:0}
+    ol.flow li::before{content:counter(f);display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:var(--sp-ink);color:#fff;font-size:12px;font-weight:800;margin-bottom:8px}
+    ol.flow b{display:block;font-size:14px;margin-bottom:3px}
+    ol.flow span{font-size:12.5px;color:var(--muted);overflow-wrap:break-word}
+    @media (max-width:640px){ ol.flow{grid-template-columns:minmax(0,1fr)} }
+    .chef-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+    @media (max-width:760px){ .chef-tiles{grid-template-columns:repeat(2,minmax(0,1fr))} }
+    .why{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .why-c{border:2px solid var(--bb-line);border-radius:12px;background:#fff;padding:16px;min-width:0}
+    .why-c.bad{border-color:#dc2626;background:#fef2f2}
+    .why-c.bad .why-e{background:#fee2e2}
+    .why-c.bad .why-k{color:#b91c1c}
+    .why-c.fix{border-color:#16a34a;background:#f0fdf4}
+    .why-c.proof{border-color:#2563eb;background:#eff6ff}
+    .why-c.proof .why-e{background:#dbeafe}
+    .why-c.proof .why-k{color:#1d4ed8}
+    .why-t{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+    .why-e{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;background:#f1f5f9;font-size:22px;line-height:1;flex:0 0 auto}
+    .why-c.fix .why-e{background:#dcfce7}
+    .why-k{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+    .why-c.fix .why-k{color:#15803d}
+    .why-c h3{margin:0 0 6px;font-size:17px;line-height:1.3}
+    .why-c p{margin:0;font-size:13.5px;line-height:1.55;color:var(--text);overflow-wrap:break-word}
+    @media (max-width:760px){ .why{grid-template-columns:minmax(0,1fr)} }
+    .sp-home{color:inherit;text-decoration:none;cursor:pointer;border-radius:10px}
+    .sp-home:hover h1{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+    .sp-home:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    .sp-tag{margin:2px 0 6px;font-size:16px;font-weight:800;color:#c2410c;line-height:1.35}
+    /* left menu for the sections below the hero */
+    .below{max-width:1360px;margin:0 auto;padding:0 24px;display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;align-items:start}
+    .below .sec{max-width:none;padding:0;scroll-margin-top:100px}
+    #top{scroll-margin-top:100px}
+    .side{position:sticky;top:98px;margin-top:28px;display:flex;flex-direction:column;gap:4px;border:2px solid var(--bb-line);border-radius:12px;background:#fff;padding:8px}
+    .side a{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700;color:var(--text);text-decoration:none;white-space:nowrap}
+    .side a:hover{background:#f1f5f9}
+    .side a.on{background:#fff7ed;color:#9a3412}
+    .side a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    @media (max-width:900px){
+      .below{grid-template-columns:minmax(0,1fr);gap:0}
+      .side{top:82px;flex-direction:row;overflow-x:auto;margin:20px -24px 0;border-radius:0;border-width:2px 0;padding:6px 12px;z-index:5;scrollbar-width:none}
+      .side::-webkit-scrollbar{display:none}
+      .side a{flex:0 0 auto;padding:7px 10px}
+      .below .sec{scroll-margin-top:140px}
+    }
+    @media (max-width:640px){ .below{padding:0 12px} .side{margin:20px -12px 0} }
+    /* below the fold */
+    .sec{max-width:1360px;margin:28px auto 0;padding:0 24px}
+    .sec-h{display:flex;align-items:center;gap:10px;padding-bottom:10px;margin-bottom:12px;border-bottom:2px solid var(--border)}
+    .sec-h .n{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:7px;background:var(--accent);color:#fff;flex-shrink:0}
+    .sec-h .n .ic{width:17px;height:17px}
+    .sec-h h2{margin:0;font-size:18px;letter-spacing:-.2px}
+    .sec-lead{margin:0 0 12px;color:var(--muted);font-size:13px;overflow-wrap:break-word}
+    .sec-lead a,.note a{color:var(--amber);font-weight:600}
+    .card{background:#fff;border:2px solid var(--bb-line);border-radius:12px;padding:14px 16px;min-width:0}
+    .tw{overflow:auto;border:2px solid var(--bb-line);border-radius:12px;background:#fff}
+    .tw.cap{max-height:520px}
+    table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+    table.rc{min-width:560px}
+    th,td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border);overflow-wrap:break-word}
+    th{position:sticky;top:0;background:#f8fafc;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);word-break:keep-all;white-space:nowrap;z-index:2}
+    th:first-child,td:first-child{position:sticky;left:0;background:#fff;z-index:1;box-shadow:4px 0 6px -4px rgba(15,23,42,.15)}
+    th:first-child{background:#f8fafc;z-index:3}
+    tbody tr:hover td{background:#fff7ed}
+    td:first-child{min-width:220px}
+    td.sha{min-width:300px;font-size:12px}
+    td a{color:var(--amber)}
+    .num{font-variant-numeric:tabular-nums;white-space:nowrap;word-break:keep-all}
+    /* add form */
+    .add{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .add label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:700;color:var(--muted);min-width:0}
+    .add input{font:inherit;font-size:14px;font-weight:400;color:var(--text);min-height:42px;padding:0 10px;border:2px solid var(--bb-line);border-radius:9px;background:#fff;min-width:0;width:100%}
+    .add input:focus,.add textarea:focus{outline:none;border-color:var(--accent)}
+    .add textarea.wrapin{font:inherit;font-size:14px;font-weight:400;color:var(--text);line-height:1.45;padding:9px 10px;border:2px solid var(--bb-line);border-radius:9px;background:#fff;min-width:0;width:100%;resize:none;overflow:hidden;overflow-wrap:break-word;min-height:42px}
+    .add .full{grid-column:1/-1}
+    .add .sp-cta{justify-self:start}
+    .out{white-space:pre-wrap;overflow-wrap:break-word;background:#fff;border:2px solid var(--bb-line);border-radius:9px;padding:12px;margin:12px 0 0;font-size:12.5px}
+    .out[hidden]{display:none}
+    .note{font-size:12.5px;color:var(--dim);margin:10px 0 0}
+    ul.plain{margin:0;padding-left:18px;font-size:13px} ul.plain li{margin:4px 0;overflow-wrap:break-word}
+    ul.plain a{color:var(--amber);font-weight:600}
+    @media (max-width:1023px){ .sp-ctrl{overflow:visible} }
+    @media (max-width:640px){
+      body{font-size:13px}
+      .sec{padding:0 12px}
+      .add{grid-template-columns:minmax(0,1fr)}
+      .add input,.add textarea.wrapin{font-size:16px;min-height:44px}
+      .feeds{grid-template-columns:minmax(0,1fr)}
+      .sp-crumb a{display:inline-block;padding:14px 4px;margin:-14px -4px}
+      td:first-child{min-width:170px}
+    }
+  </style>
+</head>
+<body>
+  <div class="site-brand">
+    <div class="site-brand-inner">
+      <a class="site-brand-link" href="https://prompt20.com" aria-label="Prompt20 home">
+        <svg class="site-brand-mark" width="40" height="40" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="p20mark" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#d35400"/><stop offset="100%" style="stop-color:#e74c3c"/></linearGradient></defs><rect width="32" height="32" rx="6" fill="url(#p20mark)"/><text x="16" y="22" text-anchor="middle" fill="white" font-family="monospace" font-weight="bold" font-size="14">AI</text></svg>
+        <span class="site-brand-text">Prompt<span>20</span></span>
+      </a>
+    </div>
+  </div>
+
+  <nav class="site-nav" aria-label="Prompt20">
+    <div class="site-nav-inner">
+      <a class="site-nav-link" href="https://news.prompt20.com">News</a>
+      <span class="site-nav-dot" aria-hidden="true">·</span>
+      <a class="site-nav-link" href="https://data.prompt20.com">Data</a>
+      <span class="site-nav-dot" aria-hidden="true">·</span>
+      <a class="site-nav-link" href="https://blog.prompt20.com">Blog</a>
+      <span class="site-nav-dot" aria-hidden="true">·</span>
+      <a class="site-nav-link" href="https://events.prompt20.com">Events</a>
+      <span class="site-nav-dot" aria-hidden="true">·</span>
+      <a class="site-nav-link active" href="/tools/">Tools</a>
+    </div>
+  </nav>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-cloche" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16.5a8 8 0 0 1 16 0"/><path d="M2.5 16.5h19M5 19.5h14"/><path d="M12 8.5V7"/><circle cx="12" cy="5.8" r="1.2"/><path d="M10.5 12.5h3"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.5-.8-1.5-1.2-2.8-1.2-1.7 0-2.8.8-2.8 2s1.1 1.7 2.8 2 2.8.8 2.8 2-1.1 2-2.8 2c-1.3 0-2.3-.4-2.8-1.2M12 6.5V8M12 16v1.5"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></symbol>
+    <symbol id="i-steps" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><path d="M5 8v8"/><path d="M10 6h10M10 12h7M10 18h10"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 21h10M4 7h16"/><path d="M4 7l-2.5 6a3 3 0 0 0 5 0zM20 7l-2.5 6a3 3 0 0 0 5 0z"/></symbol>
+    <symbol id="i-feeds" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+    <symbol id="i-chef" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 14.5a4 4 0 0 1-.8-7.9A5 5 0 0 1 12 3a5 5 0 0 1 5.8 3.6 4 4 0 0 1-.8 7.9"/><path d="M7 14.5V20h10v-5.5"/><path d="M7 17h10"/></symbol>
+    <symbol id="i-bot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4"/><circle cx="12" cy="3.5" r="1"/><path d="M9 13v1.5M15 13v1.5M9.5 17.5h5"/></symbol>
+    <symbol id="i-chain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  </svg>
+
+  <main class="wrap sp-wrap">
+    <section class="sp-hero sp-ctrl-first" id="top" aria-label="BotBuffet">
+      <div class="sp-intro">
+        <nav class="sp-crumb" aria-label="Breadcrumb"><a href="/tools/">Tools</a> / <span>BotBuffet</span></nav>
+        <a class="sp-top sp-home" href="./" title="Start over"><span class="sp-icon"><svg class="ic" aria-hidden="true"><use href="#i-cloche"/></svg></span><h1>BotBuffet</h1></a>
+        <p class="sp-tag">You cook the data. Agents pay to eat.</p>
+        <p class="sp-lede">Charge AI agents for your API. They pay a small fee per new item, in USDC, and only for items added since their last visit.</p>
+        <div class="sp-chips"><span class="sp-chip"><svg class="ic sm" aria-hidden="true"><use href="#i-chain"/></svg>Testnet</span><a class="sp-chip" href="#buffet-sec"><svg class="ic sm" aria-hidden="true"><use href="#i-feeds"/></svg><b id="nfeeds">…</b> feeds live</a></div>
+      </div>
+
+      <div class="sp-ctrl" aria-label="Put an API on the buffet">
+        <form class="add" id="pv">
+          <h2 class="steph"><span class="stepn">1</span>Bring your API</h2>
+          <label class="full">JSON API URL<textarea name="upstream" id="u" class="wrapin" rows="2" required placeholder="https://api.example.com/items" autocomplete="off" spellcheck="false"></textarea></label>
+          <details class="full adv"><summary>The list is nested?</summary><label>Path to the list<input name="itemsPath" placeholder="data.items (found on its own if empty)"></label></details>
+          <button class="sp-cta" type="submit" id="pvb"><svg class="ic sm" aria-hidden="true"><use href="#i-cloche"/></svg>Let&#39;s cook</button>
+        </form>
+        <form class="add" id="add" hidden>
+          <h2 class="steph full"><span class="stepn">2</span>Price the plate</h2>
+          <fieldset class="full presets"><legend>Price per item</legend>
+            <label><input type="radio" name="tier" value="0.0005" checked><span>$0.0005</span></label>
+            <label><input type="radio" name="tier" value="0.001"><span>$0.001</span></label>
+            <label><input type="radio" name="tier" value="0.005"><span>$0.005</span></label>
+          </fieldset>
+          <label class="full">Your Hedera account<textarea name="payTo" class="wrapin" rows="1" required placeholder="0.0.12345 or an EVM address" autocomplete="off" spellcheck="false"></textarea><span class="hint">Where USDC lands. No account? <a href="https://portal.hedera.com/" target="_blank" rel="noopener">Get one free</a>.</span></label>
+          <details class="full adv"><summary>More options</summary>
+            <label>Price per item (USD)<input name="pricePerItem" type="number" step="0.0001" min="0" max="1" value="0.0005"></label>
+            <label>Fee per call (USD)<input name="pricePerCall" type="number" step="0.0001" min="0" max="1" value="0.001"></label>
+            <label>Feed name<input name="name" required></label>
+            <label>Slug (in the URL)<input name="slug" required pattern="[a-z0-9-]{3,40}"></label>
+            <label>Description<input name="description" placeholder="What an agent gets"></label>
+          </details>
+          <button class="sp-cta" type="submit"><svg class="ic sm" aria-hidden="true"><use href="#i-cloche"/></svg>Serve it</button>
+        </form>
+      </div>
+
+      <div class="sp-stage">
+        <h2 class="sp-k"><svg class="ic sm" aria-hidden="true"><use href="#i-bot"/></svg><span class="grow" id="stageh">On the plate</span></h2>
+        <div class="sp-fill" id="stage">
+          <div class="try">
+            <ol class="flow">
+              <li><b>You paste an API</b><span>Any URL that returns a JSON list.</span></li>
+              <li><b>Agents peek for free</b><span>They see how many items are new and the price.</span></li>
+              <li><b>Agents pay per new item</b><span>USDC lands in your account. Items an agent already bought stay off its next bill.</span></li>
+            </ol>
+            <p>Try one:</p>
+            <div class="tries">
+              <button type="button" data-u="https://api.github.com/repos/nodejs/node/releases">GitHub releases</button>
+              <button type="button" data-u="https://hn.algolia.com/api/v1/search_by_date?tags=story">Hacker News stories</button>
+              <button type="button" data-u="https://api.coinbase.com/v2/currencies">Coinbase currencies</button>
+              <button type="button" data-u="https://events.prompt20.com/api/events">AI events</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="below">
+      <nav class="side" aria-label="On this page">
+        <a href="#top"><svg class="ic sm" aria-hidden="true"><use href="#i-cloche"/></svg>Serve an API</a>
+        <a href="#why-sec"><svg class="ic sm" aria-hidden="true"><use href="#i-bulb"/></svg>Why</a>
+        <a href="#buffet-sec"><svg class="ic sm" aria-hidden="true"><use href="#i-feeds"/></svg>On the buffet</a>
+        <a href="#chef-sec"><svg class="ic sm" aria-hidden="true"><use href="#i-chef"/></svg>The Chef</a>
+        <a href="#receipts-sec"><svg class="ic sm" aria-hidden="true"><use href="#i-receipt"/></svg>Receipts</a>
+        <a href="#agents"><svg class="ic sm" aria-hidden="true"><use href="#i-bot"/></svg>For agents</a>
+      </nav>
+      <div class="below-main">
+    <section class="sec" id="why-sec" aria-labelledby="h-why">
+      <div class="sec-h"><span class="n" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg></span><h2 id="h-why">Why BotBuffet</h2></div>
+      <div class="why">
+        <div class="why-c bad"><div class="why-t"><span class="why-e" aria-hidden="true">💸</span><span class="why-k">Problem for API owners</span></div><h3>Bots eat free. You pay the server bill.</h3><p>AI agents poll your events board or news wire all day. You cannot sell them an API key or a monthly plan, and a 30 cent card fee wipes out any $0.001 sale.</p></div>
+        <div class="why-c bad"><div class="why-t"><span class="why-e" aria-hidden="true">🔁</span><span class="why-k">Problem for agents</span></div><h3>Paying twice for the same plate.</h3><p>Gateways that charge per call bill the same for zero new items as for fifty. The agent pays again, then burns tokens rereading what it already has.</p></div>
+        <div class="why-c fix"><div class="why-t"><span class="why-e" aria-hidden="true">🍽️</span><span class="why-k">Solution</span></div><h3>Agents pay only for what is new.</h3><p>Paste your API URL, set a price per item, add a Hedera account. Agents peek for free, pay in USDC for new items only, and an empty check costs $0.</p></div>
+        <div class="why-c proof"><div class="why-t"><span class="why-e" aria-hidden="true">🧾</span><span class="why-k">Proof</span></div><h3>Real payments, public receipts.</h3><p>On Hedera testnet an agent bought 190 news stories for $0.039 and 66 AI events for $0.034. On its next check nothing was new, so it paid $0. Every sale writes a receipt anyone can verify.</p></div>
+      </div>
+    </section>
+
+    <section class="sec" id="buffet-sec" aria-labelledby="h-buf">
+      <div class="sec-h"><span class="n" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-feeds"/></svg></span><h2 id="h-buf">On the buffet</h2></div>
+      <div class="sp-tiles n2 cmp">
+        <div class="vt" style="--vc:#64748b"><div class="vt-h"><span>Whole list every hour</span></div><span class="vt-v" id="naive">…</span><span class="vt-s">a day if each hourly poll of the crypto wire pays for every story</span></div>
+        <div class="vt best"><div class="vt-h"><span>BotBuffet</span><span class="vt-badge">Per item</span></div><span class="vt-v" id="metered">…</span><span class="vt-s">a day for the same polls, paying for new stories only</span></div>
+      </div>
+      <div class="feeds" id="feeds"><p class="empty">Loading feeds…</p></div>
+    </section>
+
+    <section class="sec" id="chef-sec" aria-labelledby="h-chef">
+      <div class="sec-h"><span class="n" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-chef"/></svg></span><h2 id="h-chef">The Chef</h2></div>
+      <p class="sec-lead" id="chef-lead">An agent with its own wallet. It buys new plates from the AI, security and robotics event feeds, cooks them into one roundup of upcoming events, and sells that roundup here.</p>
+      <div class="chef-tiles">
+        <div class="vt"><div class="vt-h"><span>Spent</span></div><span class="vt-v" id="c-spent">…</span><span class="vt-s" id="c-spent-s">buying plates</span></div>
+        <div class="vt"><div class="vt-h"><span>Earned</span></div><span class="vt-v" id="c-earned">…</span><span class="vt-s" id="c-earned-s">selling the roundup</span></div>
+        <div class="vt best"><div class="vt-h"><span>Profit</span></div><span class="vt-v" id="c-profit">…</span><span class="vt-s">earned minus spent</span></div>
+        <div class="vt"><div class="vt-h"><span>Sales</span></div><span class="vt-v" id="c-sales">…</span><span class="vt-s" id="c-buyers">buyers</span></div>
+      </div>
+    </section>
+
+    <section class="sec" id="receipts-sec" aria-labelledby="h-rc">
+      <div class="sec-h"><span class="n" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg></span><h2 id="h-rc">Receipts</h2></div>
+      <p class="sec-lead" id="topic">Every plate served, newest first.</p>
+      <div class="tw cap">
+        <table class="rc">
+          <thead><tr><th>Feed</th><th>Items</th><th>Paid</th><th>When</th><th>Proof</th></tr></thead>
+          <tbody id="receipts"><tr><td colspan="5">No sales yet.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sec" id="agents" aria-labelledby="h-agents">
+      <div class="sec-h"><span class="n" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg></span><h2 id="h-agents">For agents</h2></div>
+      <div class="card">
+        <ul class="plain">
+          <li><a href="catalog">Catalog JSON</a>: all feeds and prices.</li>
+          <li><code>GET /tools/botbuffet/api/&lt;feed&gt;/peek?since=&lt;cursor&gt;</code>: free count and price.</li>
+          <li><code>GET /tools/botbuffet/api/&lt;feed&gt;?since=&lt;cursor&gt;</code>: pays via x402, returns new items.</li>
+          <li><a href="receipts">Receipts JSON</a>: the last 200 sales.</li>
+        </ul>
+      </div>
+    </section>
+      </div>
+    </div>
+  </main>
+  <script>
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+  const hashscanTx = (tx) => {
+    // 0.0.123@1700000000.123456789 to 0.0.123-1700000000-123456789
+    const m = /^(\d+\.\d+\.\d+)@(\d+)\.(\d+)$/.exec(tx || "");
+    return m ? `https://hashscan.io/testnet/transaction/${m[1]}-${m[2]}-${m[3]}` : null;
+  };
+
+  async function loadFeeds() {
+    let cat;
+    try { cat = await (await fetch("catalog")).json(); }
+    catch { $("#feeds").innerHTML = '<p class="empty">Could not reach the buffet right now. Try again in a minute.</p>'; return; }
+    const day = new Date(Date.now() - 864e5).toISOString();
+    $("#nfeeds").textContent = cat.feeds.length;
+    $("#feeds").innerHTML = cat.feeds.map((f) => `
+      <div class="feed" id="f-${esc(f.slug)}">
+        <div class="top"><h3>${esc(f.name)}</h3><span class="owner">${esc(f.owner)}</span></div>
+        <p>${esc(f.description)}</p>
+        <div class="fstats">
+          <div class="fst"><b data-k="total">…</b>items</div>
+          <div class="fst"><b data-k="day">…</b>new in 24h</div>
+          <div class="fst"><b data-k="price">…</b>for those</div>
+        </div>
+        <div class="foot"><span class="pill">$${esc(f.pricing.perCall)} + $${esc(f.pricing.perItem)}/item</span> <code>/api/${esc(f.slug)}</code></div>
+      </div>`).join("");
+    for (const f of cat.feeds) {
+      fetch(`api/${f.slug}/peek?since=${encodeURIComponent(day)}`).then((r) => r.json()).then((p) => {
+        const el = $(`#f-${CSS.escape(f.slug)}`);
+        el.querySelector('[data-k="total"]').textContent = p.total ?? "?";
+        el.querySelector('[data-k="day"]').textContent = p.newItems ?? "?";
+        el.querySelector('[data-k="price"]').textContent = p.price ?? "?";
+        if (f.slug === "crypto-wire" && p.total) {
+          const perCall = f.pricing.perCall, perItem = f.pricing.perItem;
+          $("#naive").textContent = "$" + (24 * (perCall + perItem * p.total)).toFixed(3);
+          $("#metered").textContent = "$" + (24 * perCall + perItem * p.newItems).toFixed(3);
+        }
+      }).catch(() => {});
+    }
+  }
+
+  async function loadReceipts() {
+    let r;
+    try { r = await (await fetch("receipts")).json(); } catch { return; }
+    if (r.topic) $("#topic").innerHTML = `Every plate served, newest first. Topic <a href="https://hashscan.io/testnet/topic/${esc(r.topic)}">${esc(r.topic)}</a> on HashScan.`;
+    if (!r.receipts || !r.receipts.length) return;
+    $("#receipts").innerHTML = r.receipts.map((x) => {
+      const link = hashscanTx(x.tx);
+      const usd = x.amount ? "$" + (Number(x.amount) / 1e6).toFixed(4) : "";
+      return `<tr>
+        <td class="num">${esc(x.feed)}</td><td class="num">${esc(x.items)}</td><td class="num">${usd}</td>
+        <td class="num">${esc((x.at || "").replace("T", " ").slice(0, 16))} UTC</td>
+        <td class="num">${link ? `<a href="${link}" title="Payment on HashScan. Data hash ${esc(x.sha256)}">View on HashScan</a>` : ""}</td></tr>`;
+    }).join("");
+  }
+
+  async function loadChef() {
+    let c;
+    try { c = await (await fetch("chef")).json(); } catch { return; }
+    if (!c || !c.account) return;
+    const usd = (n) => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(4);
+    $("#c-spent").textContent = usd(c.spent);
+    $("#c-spent-s").textContent = `buying ${c.purchases.length} plate${c.purchases.length === 1 ? "" : "s"}`;
+    $("#c-earned").textContent = usd(c.earned);
+    $("#c-profit").textContent = usd(c.profit);
+    $("#c-sales").textContent = c.sales;
+    $("#c-buyers").textContent = `from ${c.buyers} buyer${c.buyers === 1 ? "" : "s"}`;
+    $("#chef-lead").innerHTML = `An agent with its own wallet. It buys new plates from the AI, security and robotics event feeds, cooks them into one roundup of upcoming events, and sells that roundup here as <code>events-roundup</code>. Wallet <a href="https://hashscan.io/testnet/account/${esc(c.account)}">${esc(c.account)}</a> on HashScan.`;
+  }
+
+  // Paste flow: preview (free dry run), then publish.
+  let lastPreview = null;
+  const slugFrom = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^(www|api)\./, "").split(".")[0] + "-" + (x.pathname.split("/").filter(Boolean).pop() || "feed").replace(/\.json$/, "")).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "").slice(0, 40); } catch { return ""; } };
+  const money = (n) => "$" + n.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+  function quoteLine() {
+    if (!lastPreview) return;
+    const f = $("#add"), c = +f.pricePerCall.value || 0, i = +f.pricePerItem.value || 0, n = lastPreview.items;
+    $("#q-all").textContent = money(c + i * n);
+    $("#q-ten").textContent = money(c + i * Math.min(10, n));
+  }
+  async function preview() {
+    const f = $("#pv"), body = Object.fromEntries(new FormData(f));
+    $("#stageh").textContent = "On the plate";
+    $("#stage").innerHTML = '<p class="empty">Cooking…</p>';
+    try {
+      const res = await fetch("preview", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error);
+      lastPreview = { ...j, upstream: body.upstream };
+      $("#stage").innerHTML = `
+        <p class="pvs"><b>${esc(j.items)} items.</b> An agent pays <b id="q-all">…</b> the first time, then <b id="q-ten">…</b> for every 10 new ones. Nothing new costs nothing.</p>
+        <p class="lbl2">One item, as agents receive it</p>
+        <pre class="sample">${esc(JSON.stringify(j.sample, null, 2))}</pre>
+`;
+      const a = $("#add"); a.hidden = false;
+      if (!a.slug.value) a.slug.value = slugFrom(body.upstream);
+      if (!a.name.value) a.name.value = a.slug.value.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+      quoteLine();
+    } catch (e) {
+      $("#stage").innerHTML = `<p class="err">Could not cook it: ${esc(e.message || "network error")}</p>`;
+    }
+  }
+  $("#pv").addEventListener("submit", (e) => { e.preventDefault(); preview(); });
+  document.querySelectorAll(".tries button").forEach((b) => b.addEventListener("click", () => { $("#u").value = b.dataset.u; $("#add").reset(); preview(); }));
+  $("#add").addEventListener("input", (e) => {
+    if (e.target.name === "tier") $("#add").pricePerItem.value = e.target.value;
+    quoteLine();
+  });
+
+  $("#add").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const { tier, ...fields } = Object.fromEntries(new FormData(e.target));
+    const body = { ...fields, upstream: lastPreview?.upstream, itemsPath: lastPreview?.itemsPath, idField: lastPreview?.idField, dateField: lastPreview?.dateField };
+    try {
+      const res = await fetch("feeds", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error);
+      const peek = new URL(j.peek.slice(1), location.href), paid = new URL(j.fetch.slice(1), location.href);
+      $("#stageh").textContent = "Served";
+      $("#stage").innerHTML = `<div class="live">
+        <h3>${esc(body.name)} is served. Agents can eat.</h3>
+        <dl>
+          <dt>Free peek</dt><dd><a href="${esc(peek)}">${esc(peek)}</a></dd>
+          <dt>Paid fetch</dt><dd><code>${esc(paid)}</code></dd>
+          <dt>Owner key</dt><dd><code>${esc(j.ownerKey)}</code> (keep it to edit the feed)</dd>
+        </dl>
+        <pre class="sample">curl '${esc(peek)}'      # free: new items and price
+curl -i '${esc(paid)}'   # 402 with x402 payment terms</pre>
+      </div>`;
+      loadFeeds();
+    } catch (err) { $("#stage").insertAdjacentHTML("beforeend", `<p class="err">Could not serve it: ${esc(err.message || "network error")}</p>`); }
+  });
+
+  // Highlight the menu entry for the section in view.
+  const sideLinks = [...document.querySelectorAll(".side a")];
+  const sideTargets = sideLinks.map((a) => document.querySelector(a.getAttribute("href")));
+  function spy() {
+    // The current section is the last one whose top has passed the upper third of the screen.
+    const line = innerHeight / 3, atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+    let cur = 0;
+    sideTargets.forEach((t, i) => { if (t && t.getBoundingClientRect().top <= line) cur = i; });
+    if (atEnd) cur = sideTargets.length - 1;
+    sideLinks.forEach((a, i) => a.classList.toggle("on", i === cur));
+    const nav = sideLinks[0].parentElement, on = sideLinks[cur];
+    if (nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+  }
+  addEventListener("scroll", spy, { passive: true }); spy();
+
+  $(".sp-home").addEventListener("click", (e) => { e.preventDefault(); location.replace(location.pathname); });
+  addEventListener("pageshow", () => { $("#pv").reset(); $("#add").reset(); });
+
+  // URL and account boxes wrap and grow so the whole value is visible; Enter still submits.
+  document.querySelectorAll("textarea.wrapin").forEach((t) => {
+    const fit = () => { t.style.height = "auto"; t.style.height = t.scrollHeight + 4 + "px"; };
+    t.addEventListener("input", fit); t._fit = fit; fit();
+    t.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); t.form.requestSubmit(); } });
+  });
+  const fitAll = () => document.querySelectorAll("textarea.wrapin").forEach((t) => t._fit());
+  document.addEventListener("click", () => setTimeout(fitAll, 0));
+  addEventListener("resize", fitAll);
+
+  loadFeeds(); loadReceipts(); loadChef(); setInterval(() => { loadReceipts(); loadChef(); }, 10000);
+  </script>
+  <script defer src="/feedback-widget.js" data-email="hi@prompt20.com" data-accent="#ea580c" data-endpoint="https://data.prompt20.com/api/feedback"></script>
+<footer class="site-footer"><div class="site-footer-inner"><span class="site-footer-brand">© 2026 Prompt20</span><nav class="site-footer-links" aria-label="Site policies"><a href="https://prompt20.com/disclosures/">Disclosures</a><span class="site-footer-dot" aria-hidden="true">·</span><a href="https://prompt20.com/privacy/">Privacy</a><span class="site-footer-dot" aria-hidden="true">·</span><a href="mailto:hi@prompt20.com">Contact</a></nav></div></footer>
+</body>
+</html>

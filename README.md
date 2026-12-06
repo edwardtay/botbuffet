@@ -16,9 +16,9 @@ BotBuffet sits in front of any JSON API. The owner pastes the URL, picks a price
 
 ## Proof (Hedera testnet, Dec 6 2026)
 
-- A buyer agent bought 190 crypto news stories for $0.039 and 66 AI events for $0.034. On its next check nothing was new and it paid $0: half the cost of charging per call.
+- A buyer agent bought 190 crypto news stories for $0.039 and 66 AI events for $0.034. On its next check nothing was new and it paid $0; buying both full lists again would have cost another $0.073.
 - The Chef, an agent with its own wallet, bought new events from three feeds and sold the merged roundup of 169 upcoming events for $0.171.
-- With a cap of $0.0001 per call, the buyer agent refused a $0.251 payment request and no money moved.
+- With a cap of $0.05 per call, the buyer agent peeked at the Malaysia events feed, saw a $0.251 quote for 500 new items, skipped it, and no money moved.
 
 ## Why now
 
@@ -28,12 +28,13 @@ x402 gives agents a standard way to pay inside an HTTP request, and USDC on Hede
 
 | Step | Endpoint | Cost |
 | --- | --- | --- |
-| Find the gateway | ENS name text records (`url`, `x402.catalog`, `x402.network`, `x402.receipts`) or `/catalog` | free |
+| Find the gateway | `GET /catalog` lists every feed, its prices and endpoints | free |
 | Look over the buffet | `GET /api/:feed/peek?since=<cursor>` returns `newItems`, `price`, `cursor` | free |
 | Take a plate | `GET /api/:feed?since=<cursor>&fields=a,b&q=text` answers 402, the agent pays, the gateway serves | base + per item |
 | Keep the bill | HCS message per sale: payment tx, payer, feed, item count, cursor, SHA-256 of the body | public |
 
 - **Any API.** `POST /feeds` with a URL, prices and a Hedera account to be paid. The gateway finds the list of items in the response by itself, or takes a path such as `data.items`.
+- **Paging that never skips.** A page holds up to 500 items. When a page is capped, the cursor carries the last item's change time and id, so the next call starts right after it even when hundreds of items share one timestamp. A malformed cursor gets a 400 before any price is quoted.
 - **Changes count.** The gateway hashes every item. A new id is `new`; a known id with a new hash is `updated` (an event that moved its date, a story that changed its headline). `?since=` returns both.
 - **Smaller plates.** `?fields=` and `?q=` trim the response before the price is quoted, so the agent pays for and reads only what it needs.
 - **Pay only on success.** If the upstream API fails, the handler answers an error and the payment never settles.
@@ -51,6 +52,9 @@ Curated datasets from sites we run, metered through the same `/feeds` path any A
 | `robotics-events` | events.robo2u.com | major robotics expos and conferences |
 | `malaysia-events` | events.malaysia4u.com | 1,000+ events across Malaysia |
 | `crypto-wire` | news.web3wagmi.com | vetted English and Chinese crypto news, grouped across outlets |
+| `events-roundup` | the Chef agent | upcoming AI, security and robotics events merged from the three feeds above |
+
+Two more feeds were added through the page during the demo: Hacker News stories (`hn-search-by-date`) and Node.js releases (`github-releases`).
 
 ## Run it
 
@@ -63,11 +67,11 @@ npm start                              # gateway on :4020, creates the HCS recei
 node scripts/agent.mjs http://localhost:4020 crypto-wire,ai-events 3 20
 ```
 
-The agent also accepts an ENS name in place of the URL and resolves the gateway from its text records.
+The agent can also resolve the gateway from an ENS name's text records (`url`, `x402.catalog`, `x402.network`, `x402.receipts`; see `src/ens.js`). No name is registered yet, so the demo uses the URL.
 
 ## Stack
 
-Node and Express, `@x402/express` and `@x402/hedera` 2.33 with the x402.org facilitator on `hedera:testnet`, `@hiero-ledger/sdk` for the HCS topic, viem for ENS. Hedera testnet USDC is token `0.0.429274`.
+Node and Express, `@x402/express` and `@x402/hedera` 2.33 with the x402.org facilitator on `hedera:testnet`, `@hiero-ledger/sdk` for the HCS topic, viem for the ENS lookup. Hedera testnet USDC is token `0.0.429274`.
 
 ## Built during ETHGlobal Agentic Markets
 
