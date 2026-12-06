@@ -128,13 +128,29 @@ function project(item, fields) {
 
 // Apply the query an agent sent. Same function feeds the price quote and the paid response,
 // so the agent is charged for exactly the rows it receives.
+// A cursor is the time of the last change an agent saw, optionally followed by "~" and the id
+// of the last item delivered. The id breaks ties when many items share one timestamp, so a
+// capped page never skips the items after it.
+export function parseCursor(v) {
+  if (v === undefined || v === null || v === "") return null;
+  const s = String(v);
+  const i = s.indexOf("~");
+  const at = Date.parse(i < 0 ? s : s.slice(0, i));
+  if (Number.isNaN(at)) throw Object.assign(new Error("since must be a cursor from a previous response or an ISO time"), { status: 400 });
+  return { at, id: i < 0 ? null : s.slice(i + 1) };
+}
+
+const byChange = (a, b) => a.changedAt.localeCompare(b.changedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+// Apply the query an agent sent. Same function feeds the price quote and the paid response,
+// so the agent is charged for exactly the rows it receives.
 export function select(rows, query) {
-  const since = query.since ? Date.parse(query.since) : NaN;
+  const cur = parseCursor(query.since);
   const q = (query.q || "").toString().toLowerCase().trim();
   const fields = (query.fields || "").toString().split(",").map((s) => s.trim()).filter(Boolean);
   const limit = Math.max(1, Math.min(Math.floor(Number(query.limit)) || 500, 1000));
-  let out = rows;
-  if (!Number.isNaN(since)) out = out.filter((r) => Date.parse(r.changedAt) > since).sort((a, b) => a.changedAt.localeCompare(b.changedAt));
+  let out = [...rows].sort(byChange);
+  if (cur) out = out.filter((r) => { const t = Date.parse(r.changedAt); return t > cur.at || (cur.id !== null && t === cur.at && r.id > cur.id); });
   if (q) out = out.filter((r) => JSON.stringify(r.item).toLowerCase().includes(q));
   const capped = out.length > limit;
   out = out.slice(0, limit);
@@ -142,7 +158,7 @@ export function select(rows, query) {
     capped,
     rows: out,
     fields,
-    items: out.map((r) => (Number.isNaN(since) ? project(r.item, fields) : { _change: r.status, ...project(r.item, fields) })),
+    items: out.map((r) => (cur ? { _change: r.status, ...project(r.item, fields) } : project(r.item, fields))),
   };
 }
 
@@ -151,9 +167,11 @@ export function quote(tenant, count) {
   return Math.max(usd, 0.0001);
 }
 
-// Next cursor: the snapshot time, unless the page was capped; then the last delivered change,
-// so the next poll picks up exactly where this one stopped.
+// Next cursor: the snapshot time, unless the page was capped; then the last delivered change and
+// its id, so the next poll picks up exactly where this one stopped.
 export function nextCursor(snap, rows, query) {
   const { capped } = select(snap.rows, { ...query, fields: "" });
-  return capped && rows.length ? rows[rows.length - 1].changedAt : snap.fetchedAt;
+  if (!capped || !rows.length) return snap.fetchedAt;
+  const last = rows[rows.length - 1];
+  return `${last.changedAt}~${last.id}`;
 }

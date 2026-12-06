@@ -8,7 +8,7 @@ import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { paymentMiddleware } from "@x402/express";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import { tenants, receipts } from "./store.js";
-import { fetchUpstream, select, quote, assertPublicUrl, findItems, nextCursor } from "./upstream.js";
+import { fetchUpstream, select, quote, assertPublicUrl, findItems, nextCursor, parseCursor } from "./upstream.js";
 import { initHcs, publishReceipt, receiptTopic, accountIdFor, readReceipts } from "./hedera.js";
 import { seedShowcase } from "./showcase.js";
 import { initChef, cook, ledger } from "./chef.js";
@@ -109,6 +109,11 @@ resourceServer.onAfterSettle(async (ctx) => {
   receipts.add(r);
 });
 
+// Reject a bad cursor before any payment terms are quoted.
+app.use("/api", (req, res, next) => {
+  try { parseCursor(req.query.since); next(); } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
 app.use(paymentMiddleware({
   "GET /api/:slug": {
     accepts: {
@@ -154,7 +159,7 @@ app.get("/api/:slug/peek", async (req, res) => {
     const snap = await fetchUpstream(t);
     const { rows } = select(snap.rows, req.query);
     res.json({ feed: t.slug, newItems: rows.length, total: snap.rows.length, price: usd(quote(t, rows.length)), cursor: nextCursor(snap, rows, req.query) });
-  } catch (e) { res.status(502).json({ error: String(e.message || e) }); }
+  } catch (e) { res.status(e.status || 502).json({ error: String(e.message || e) }); }
 });
 
 // Paid route. Runs only after the payment verifies; a non-2xx here means the payment never settles.
@@ -195,6 +200,17 @@ app.post("/preview", async (req, res) => {
 });
 
 // Anyone can meter their own JSON API: give the URL, prices and the Hedera account to pay.
+// Registration limits: a few new feeds per address per hour, a global hourly ceiling, and a total cap.
+const MAX_FEEDS = 100, PER_IP_HOUR = 5, ALL_HOUR = 30;
+const recent = [];
+function allowRegistration(ip) {
+  const cut = Date.now() - 3_600_000;
+  while (recent.length && recent[0].at < cut) recent.shift();
+  if (recent.length >= ALL_HOUR || recent.filter((r) => r.ip === ip).length >= PER_IP_HOUR) return false;
+  recent.push({ ip, at: Date.now() });
+  return true;
+}
+
 app.post("/feeds", async (req, res) => {
   try {
     const b = req.body || {};
@@ -202,6 +218,10 @@ app.post("/feeds", async (req, res) => {
     if (!/^[a-z0-9-]{3,40}$/.test(slug)) throw new Error("slug: 3 to 40 chars, a-z 0-9 -");
     const existing = tenants.get(slug);
     if (existing && (existing.reserved || !b.ownerKey || existing.ownerKey !== b.ownerKey)) throw new Error("that slug is taken");
+    if (!existing) {
+      if (tenants.all().length >= MAX_FEEDS) throw new Error("the buffet is full for now");
+      if (!allowRegistration(req.ip)) return res.status(429).json({ error: "too many new feeds from here; try again in an hour" });
+    }
     await assertPublicUrl(b.upstream);
     const payTo = await accountIdFor(String(b.payTo || ""));
     const perCall = Number(b.pricePerCall ?? 0.001), perItem = Number(b.pricePerItem ?? 0.0005);
