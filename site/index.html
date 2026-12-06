@@ -176,6 +176,30 @@
       .sp-crumb a{display:inline-block;padding:14px 4px;margin:-14px -4px}
       td:first-child{min-width:170px}
     }
+    /* motion: quiet, short, once; nothing moves for reduced-motion users */
+    .live-dot{position:relative;width:7px;height:7px;border-radius:50%;background:#16a34a;flex:none}
+    .cl-lid,.cl-steam{transform-box:fill-box}
+    .cl-lid{transform-origin:0% 100%}
+    .cl-steam{opacity:0}
+    @media (prefers-reduced-motion:no-preference){
+      .live-dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:#16a34a;animation:ping 2.4s cubic-bezier(0,0,.2,1) infinite}
+      @keyframes ping{0%{transform:scale(1);opacity:.55}70%,100%{transform:scale(2.8);opacity:0}}
+      .sp-icon.lift .cl-lid{animation:lid 1.6s cubic-bezier(.33,1,.68,1)}
+      .sp-icon.lift .cl-steam{animation:steam 1.6s ease-out}
+      .sp-icon.lift .cl-steam.s2{animation-delay:.18s}
+      @keyframes lid{0%{transform:none}30%,55%{transform:translate(-1px,-2.5px) rotate(-14deg)}100%{transform:none}}
+      @keyframes steam{0%,15%{opacity:0;transform:translateY(2px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-5px)}}
+      html.mo .rv{opacity:0;transform:translateY(10px)}
+      html.mo .rv.in{opacity:1;transform:none;transition:opacity .55s cubic-bezier(.22,1,.36,1) var(--d,0ms),transform .55s cubic-bezier(.22,1,.36,1) var(--d,0ms)}
+      .feed,.why-c,ol.flow li,.tries button,.vt{transition:transform .18s ease,border-color .18s ease}
+      .feed:hover,ol.flow li:hover,.why-c:hover{transform:translateY(-2px)}
+      .feed:hover{border-color:var(--accent)}
+      .tries button:hover{transform:translateY(-1px)}
+      #stage>*{animation:rise .35s cubic-bezier(.22,1,.36,1)}
+      @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+      tr.fresh td{animation:fresh 2.4s ease-out}
+      @keyframes fresh{0%,25%{background:#ffedd5}100%{background:#fff}}
+    }
   </style>
 </head>
 <body>
@@ -220,10 +244,10 @@
     <section class="sp-hero sp-ctrl-first" id="top" aria-label="BotBuffet">
       <div class="sp-intro">
         <nav class="sp-crumb" aria-label="Breadcrumb"><a href="/tools/">Tools</a> / <span>BotBuffet</span></nav>
-        <a class="sp-top sp-home" href="./" title="Start over"><span class="sp-icon"><svg class="ic" aria-hidden="true"><use href="#i-cloche"/></svg></span><h1>BotBuffet</h1></a>
+        <a class="sp-top sp-home" href="./" title="Start over"><span class="sp-icon" id="cloche"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="overflow:visible"><path class="cl-steam" d="M9.5 3.2c-.6-.7.6-1.3 0-2"/><path class="cl-steam s2" d="M14.5 3.2c-.6-.7.6-1.3 0-2"/><g class="cl-lid"><path d="M4 16.5a8 8 0 0 1 16 0"/><path d="M12 8.5V7"/><circle cx="12" cy="5.8" r="1.2"/><path d="M10.5 12.5h3"/></g><path d="M2.5 16.5h19M5 19.5h14"/></svg></span><h1>BotBuffet</h1></a>
         <p class="sp-tag">You cook the data. Agents pay to eat.</p>
         <p class="sp-lede">Charge AI agents for your API. They pay a small fee per new item, in USDC, and only for items added since their last visit.</p>
-        <div class="sp-chips"><span class="sp-chip"><svg class="ic sm" aria-hidden="true"><use href="#i-chain"/></svg>Testnet</span><a class="sp-chip" href="#buffet-sec"><svg class="ic sm" aria-hidden="true"><use href="#i-feeds"/></svg><b id="nfeeds">…</b> feeds live</a></div>
+        <div class="sp-chips"><span class="sp-chip"><svg class="ic sm" aria-hidden="true"><use href="#i-chain"/></svg>Testnet</span><a class="sp-chip" href="#buffet-sec"><span class="live-dot" aria-hidden="true"></span><b id="nfeeds">…</b> feeds live</a></div>
       </div>
 
       <div class="sp-ctrl" aria-label="Put an API on the buffet">
@@ -334,12 +358,51 @@
           <li><a href="receipts">Receipts JSON</a>: the last 200 sales.</li>
         </ul>
       </div>
+      <div class="card" id="ens-card" style="margin-top:12px">
+        <p style="margin:0 0 8px"><strong>Find us by name.</strong> Agents can start from <a href="https://sepolia.app.ens.domains/botbuffet.eth" rel="noopener">botbuffet.eth</a> on ENS (Sepolia). Its text records name the gateway, the payment network and the receipts topic, and the sample agent refuses to pay if the gateway's catalog disagrees with them. Read live from Sepolia just now:</p>
+        <ul class="plain" id="ens-recs">
+          <li><code>url</code>: <span data-k="url">resolving…</span></li>
+          <li><code>x402.catalog</code>: <span data-k="x402.catalog">resolving…</span></li>
+          <li><code>x402.network</code>: <span data-k="x402.network">resolving…</span></li>
+          <li><code>x402.receipts</code>: <span data-k="x402.receipts">resolving…</span></li>
+        </ul>
+        <p style="margin:8px 0 0"><code>node scripts/agent.mjs botbuffet.eth crypto-wire</code></p>
+      </div>
     </section>
       </div>
     </div>
   </main>
   <script>
   const $ = (s) => document.querySelector(s);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!calm) document.documentElement.classList.add("mo");
+  // Numbers glide from their old value to the new one; text that is not a number is set as is.
+  const tick = (el, text) => {
+    text = String(text);
+    const m = /^(-?\$?)(-?\d+(?:\.\d+)?)$/.exec(text), from = parseFloat(String(el.dataset.v ?? "0"));
+    el.dataset.v = m ? m[2] : "";
+    if (calm || !m || el.textContent === text) { el.textContent = text; return; }
+    const to = +m[2], dp = (m[2].split(".")[1] || "").length, t0 = performance.now(), dur = 700;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = m[1] + (from + (to - from) * e).toFixed(dp); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  };
+  // Blocks rise in once as they scroll into view; siblings in a grid follow each other by 60ms.
+  const io = calm || !("IntersectionObserver" in window) ? null : new IntersectionObserver((es) => {
+    for (const e of es) if (e.isIntersecting || e.boundingClientRect.top < 0) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }, { rootMargin: "0px 0px -40px 0px" });
+  // A jump (menu link, anchor) can pass blocks without them ever entering the view: show those too.
+  let rq = 0;
+  if (io) addEventListener("scroll", () => { if (rq) return; rq = requestAnimationFrame(() => { rq = 0;
+    for (const el of document.querySelectorAll(".rv:not(.in)")) if (el.getBoundingClientRect().top < innerHeight) { el.classList.add("in"); io.unobserve(el); }
+  }); }, { passive: true });
+  const reveal = (sel) => { if (!io) return; document.querySelectorAll(sel).forEach((el) => {
+    if (el.classList.contains("rv")) return;
+    const i = [...el.parentElement.children].indexOf(el); el.style.setProperty("--d", Math.min(i, 8) * 60 + "ms");
+    el.classList.add("rv"); io.observe(el); }); };
+  reveal("ol.flow li, .why-c, .vt, .below .sec > .card, .tw, .sec-h");
+  const lift = () => { const c = $("#cloche"); if (!c || calm) return; c.classList.remove("lift"); void c.offsetWidth; c.classList.add("lift"); };
+  setTimeout(lift, 500); document.querySelector(".sp-home")?.addEventListener("mouseenter", lift);
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
   const hashscanTx = (tx) => {
     // 0.0.123@1700000000.123456789 to 0.0.123-1700000000-123456789
@@ -364,30 +427,34 @@
         </div>
         <div class="foot"><span class="pill">$${esc(f.pricing.perCall)} + $${esc(f.pricing.perItem)}/item</span> <code>/api/${esc(f.slug)}</code></div>
       </div>`).join("");
+    reveal("#feeds .feed");
     for (const f of cat.feeds) {
       fetch(`api/${f.slug}/peek?since=${encodeURIComponent(day)}`).then((r) => r.json()).then((p) => {
         const el = $(`#f-${CSS.escape(f.slug)}`);
-        el.querySelector('[data-k="total"]').textContent = p.total ?? "?";
-        el.querySelector('[data-k="day"]').textContent = p.newItems ?? "?";
-        el.querySelector('[data-k="price"]').textContent = p.price ?? "?";
+        tick(el.querySelector('[data-k="total"]'), p.total ?? "?");
+        tick(el.querySelector('[data-k="day"]'), p.newItems ?? "?");
+        tick(el.querySelector('[data-k="price"]'), p.price ?? "?");
         if (f.slug === "crypto-wire" && p.total) {
           const perCall = f.pricing.perCall, perItem = f.pricing.perItem;
-          $("#naive").textContent = "$" + (24 * (perCall + perItem * p.total)).toFixed(3);
-          $("#metered").textContent = "$" + (24 * perCall + perItem * p.newItems).toFixed(3);
+          tick($("#naive"), "$" + (24 * (perCall + perItem * p.total)).toFixed(3));
+          tick($("#metered"), "$" + (24 * perCall + perItem * p.newItems).toFixed(3));
         }
       }).catch(() => {});
     }
   }
 
+  const seenTx = new Set();
   async function loadReceipts() {
     let r;
     try { r = await (await fetch("receipts")).json(); } catch { return; }
     if (r.topic) $("#topic").innerHTML = `Every plate served, newest first. Topic <a href="https://hashscan.io/testnet/topic/${esc(r.topic)}">${esc(r.topic)}</a> on HashScan.`;
     if (!r.receipts || !r.receipts.length) return;
+    const first = !seenTx.size;
     $("#receipts").innerHTML = r.receipts.map((x) => {
+      const fresh = !first && x.tx && !seenTx.has(x.tx); if (x.tx) seenTx.add(x.tx);
       const link = hashscanTx(x.tx);
       const usd = x.amount ? "$" + (Number(x.amount) / 1e6).toFixed(4) : "";
-      return `<tr>
+      return `<tr${fresh ? ' class="fresh"' : ""}>
         <td class="num">${esc(x.feed)}</td><td class="num">${esc(x.items)}</td><td class="num">${usd}</td>
         <td class="num">${esc((x.at || "").replace("T", " ").slice(0, 16))} UTC</td>
         <td class="num">${link ? `<a href="${link}" title="Payment on HashScan. Data hash ${esc(x.sha256)}">View on HashScan</a>` : ""}</td></tr>`;
@@ -399,11 +466,11 @@
     try { c = await (await fetch("chef")).json(); } catch { return; }
     if (!c || !c.account) return;
     const usd = (n) => (n < 0 ? "-$" : "$") + Math.abs(n).toFixed(4);
-    $("#c-spent").textContent = usd(c.spent);
+    tick($("#c-spent"), usd(c.spent));
     $("#c-spent-s").textContent = `buying ${c.purchases.length} plate${c.purchases.length === 1 ? "" : "s"}`;
-    $("#c-earned").textContent = usd(c.earned);
-    $("#c-profit").textContent = usd(c.profit);
-    $("#c-sales").textContent = c.sales;
+    tick($("#c-earned"), usd(c.earned));
+    tick($("#c-profit"), usd(c.profit));
+    tick($("#c-sales"), c.sales);
     $("#c-buyers").textContent = `from ${c.buyers} buyer${c.buyers === 1 ? "" : "s"}`;
     $("#chef-lead").innerHTML = `An agent with its own wallet. It buys new plates from the AI, security and robotics event feeds, cooks them into one roundup of upcoming events, and sells that roundup here as <code>events-roundup</code>. Wallet <a href="https://hashscan.io/testnet/account/${esc(c.account)}">${esc(c.account)}</a> on HashScan.`;
   }
@@ -500,6 +567,17 @@ curl -i '${esc(paid)}'   # 402 with x402 payment terms</pre>
   addEventListener("resize", fitAll);
 
   loadFeeds(); loadReceipts(); loadChef(); setInterval(() => { loadReceipts(); loadChef(); }, 10000);
+  </script>
+  <script type="module">
+  try {
+    const { createPublicClient, http } = await import("https://esm.sh/viem@2.58.10?bundle");
+    const { sepolia } = await import("https://esm.sh/viem@2.58.10/chains?bundle");
+    const c = createPublicClient({ chain: sepolia, transport: http("https://ethereum-sepolia-rpc.publicnode.com") });
+    await Promise.all([...document.querySelectorAll("#ens-recs [data-k]")].map(async (el) => {
+      const v = await c.getEnsText({ name: "botbuffet.eth", key: el.dataset.k }).catch(() => null);
+      el.textContent = v || "not set";
+    }));
+  } catch { for (const el of document.querySelectorAll("#ens-recs [data-k]")) el.textContent = "could not reach Sepolia right now"; }
   </script>
   <script defer src="/feedback-widget.js" data-email="hi@prompt20.com" data-accent="#ea580c" data-endpoint="https://data.prompt20.com/api/feedback"></script>
 <footer class="site-footer"><div class="site-footer-inner"><span class="site-footer-brand">© 2026 Prompt20</span><nav class="site-footer-links" aria-label="Site policies"><a href="https://prompt20.com/disclosures/">Disclosures</a><span class="site-footer-dot" aria-hidden="true">·</span><a href="https://prompt20.com/privacy/">Privacy</a><span class="site-footer-dot" aria-hidden="true">·</span><a href="mailto:hi@prompt20.com">Contact</a></nav></div></footer>

@@ -19,6 +19,16 @@ const STATE = process.env.AGENT_STATE || "data/agent-state.json";
 const found = await resolveGateway(target);
 const gateway = found.base;
 console.log(`found gateway ${gateway} via ${found.via}${found.receipts ? `, receipts topic ${found.receipts}` : ""}`);
+// When the gateway came from an ENS name, the name owner's records must match what the gateway itself
+// claims: a spoofed or hijacked URL cannot move payments to another network or point at another receipts trail.
+if (found.via !== "url") {
+  const cat = await (await fetch(found.catalog)).json();
+  const bad = [];
+  if (found.network && found.network !== cat.network) bad.push(`network ${cat.network}, ENS says ${found.network}`);
+  if (found.receipts && found.receipts !== cat.receiptsTopic) bad.push(`receipts ${cat.receiptsTopic}, ENS says ${found.receipts}`);
+  if (bad.length) { console.log(`gateway does not match its ENS records (${bad.join("; ")}), paying nothing`); process.exit(1); }
+  console.log(`ENS records match the gateway: ${cat.network}, receipts ${cat.receiptsTopic}`);
+}
 
 const key = process.env.BUYER_KEY, evm = process.env.BUYER_EVM;
 const account = await accountIdFor(evm);
@@ -59,7 +69,7 @@ for (let round = 1; round <= Number(roundsArg); round++) {
     spent += lastCharge || price; spentSoFar = spent;
     state.cursors[feed] = body.cursor;
     const tx = res.headers.get("payment-response") ? JSON.parse(Buffer.from(res.headers.get("payment-response"), "base64").toString()).transaction : "?";
-    log(`${feed}: bought ${body.count} items for $${(lastCharge || price).toFixed(4)} (tx ${tx}) e.g. "${(body.items[0]?.title || "").slice(0, 70)}"`);
+    log(`${feed}: bought ${body.count} items for $${(lastCharge || price).toFixed(4)} (tx ${tx}) e.g. "${(body.items[0]?.title || body.items[0]?.name || "").slice(0, 70)}"`);
   }
   fs.mkdirSync("data", { recursive: true });
   fs.writeFileSync(STATE, JSON.stringify(state, null, 2));

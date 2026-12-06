@@ -88,7 +88,15 @@ npm start                              # gateway on :4020, creates the HCS recei
 node scripts/agent.mjs http://localhost:4020 crypto-wire,ai-events 3 20
 ```
 
-The agent can also resolve the gateway from an ENS name's text records (`url`, `x402.catalog`, `x402.network`, `x402.receipts`; see `src/ens.js`). No name is registered yet, so the demo uses the URL.
+## Find it by name: botbuffet.eth
+
+The gateway is registered as `botbuffet.eth` on ENS (ENSv2, Sepolia). Its text records are `url`, `x402.catalog`, `x402.network` (`hedera:testnet`) and `x402.receipts` (`0.0.11749953`). An agent can start from the name alone:
+
+```sh
+node scripts/agent.mjs botbuffet.eth github-releases,hn-search-by-date
+```
+
+The agent resolves the records (`src/ens.js`), then checks them against what the gateway's own catalog claims. If the payment network or the receipts topic differ, it pays nothing, so a spoofed or hijacked URL cannot move payments to another network or point at another receipts trail. Run log: `demo/run/5-ens.log` (bought 30 Node.js releases for $0.016 and 20 Hacker News stories for $0.021, then paid $0 on the recheck) and `demo/run/6-ens-check.log` (the check passing). The live page reads the same records from Sepolia in the browser, under "For agents".
 
 ## Stack
 
