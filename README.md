@@ -20,6 +20,9 @@ BotBuffet sits in front of any JSON API. The owner pastes the URL, picks a price
 - On the Hacker News feed the agent paid $0.021 for the first 20 stories, then $0.003 for the 2 stories posted in the next two and a half minutes, then $0 when nothing was new ([receipt 17](https://hashscan.io/testnet/topic/0.0.11749953) carries the cursor it bought from).
 - The Chef, an agent with its own wallet, bought new events from three feeds and sold the merged roundup of 169 upcoming events for $0.171.
 - With a cap of $0.05 per call, the buyer agent peeked at the Malaysia events feed, saw a $0.251 quote for 500 new items, skipped it, and no money moved.
+- A second wallet ran the "Buy a plate yourself" steps from a fresh clone, starting from `botbuffet.eth`: the feed's ENS name named the Chef as payee, the 402 agreed, and it paid $0.171 for the roundup (`demo/run/9-second-wallet.log`).
+
+**Who has paid so far.** Every payment above came from our own test wallets (buyers `0.0.11749949` and `0.0.11758774`, plus the Chef). No outside customer has bought yet. The Chef's books on the page are real but count only these sales: it spent $0.525, partly because redeploys wiped its stock before the data volume was mounted and it bought the same events again, and it earned $0.513 from three roundup sales to our two test wallets.
 
 ## Why now
 

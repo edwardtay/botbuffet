@@ -1,0 +1,6 @@
+found gateway https://prompt20.com/tools/botbuffet via ENS botbuffet.eth (Sepolia), receipts topic 0.0.11749953
+ENS records match the gateway: hedera:testnet, receipts 0.0.11749953
+07:50:53 buyer 0.0.11758774, gateway https://prompt20.com/tools/botbuffet, caps: $0.25/call, $0.5 total
+07:50:53 events-roundup: events-roundup.botbuffet.eth says pay 0.0.11749952
+07:50:58 events-roundup: bought 169 items for $0.1710 (tx 0.0.9185802@1796543447.930922382) e.g. "WiSec 2027"
+07:50:58 spent $0.1710; buying every full list each round would have cost $0.1710
