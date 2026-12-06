@@ -1,20 +1,20 @@
 1
-00:00:00,050 --> 00:00:04,579
+00:00:00,050 --> 00:00:04,266
 Now a buyer agent, in a recorded run on Hedera testnet.
 
 2
-00:00:04,579 --> 00:00:16,141
+00:00:04,266 --> 00:00:16,153
 It peeks for free, then pays through the x402 handshake and gets only the new items: one hundred ninety news stories for under four cents, and sixty six AI events for three point four cents.
 
 3
-00:00:16,141 --> 00:00:18,221
+00:00:16,153 --> 00:00:18,197
 Twenty seconds later it checks again.
 
 4
-00:00:18,221 --> 00:00:20,781
+00:00:18,197 --> 00:00:20,793
 Nothing is new, so it pays nothing.
 
 5
-00:00:20,781 --> 00:00:23,906
-This run cost half of what charging per call would.
+00:00:20,793 --> 00:00:24,723
+Buying both full lists again would have cost another seven cents.
 

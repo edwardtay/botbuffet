@@ -176,6 +176,7 @@ with sync_playwright() as p:
     time.sleep(1.0)
     run1 = (ROOT / "run" / "1-buy.log").read_text().splitlines()
     run2 = (ROOT / "run" / "2-cap.log").read_text().splitlines()
+    run4 = (ROOT / "run" / "4-delta.log").read_text().splitlines()
     cls = lambda l: "buy" if "bought" in l else "zero" if "paid $0" in l else "cap" if "over cap" in l else "dim"
     with Scene("s4-agent") as s:
         pg.evaluate("t => typeCmd(t)", "node scripts/agent.mjs https://prompt20.com/tools/botbuffet crypto-wire,ai-events 2 20")
@@ -186,6 +187,14 @@ with sync_playwright() as p:
         s.at(16.4); pg.evaluate("([t,c]) => line(t,c)", [run1[4], "zero"])
         s.at(17.0); pg.evaluate("([t,c]) => line(t,c)", [run1[5], "zero"])
         s.at(20.6); pg.evaluate("([t,c]) => line(t,c)", [run1[6], "buy"])
+    with Scene("s4b-delta") as s:
+        pg.evaluate("t => typeCmd(t, 18)", "node scripts/agent.mjs https://prompt20.com/tools/botbuffet hn-search-by-date 3 150")
+        s.at(1.4); pg.evaluate("([t,c]) => line(t,c)", [run4[1], "dim"])
+        s.at(2.4); pg.evaluate("([t,c]) => line(t,c)", [run4[2], "buy"])
+        s.at(5.4); pg.evaluate("([t,c]) => line(t,c)", ["… 2.5 minutes later …", "gap"])
+        s.at(6.2); pg.evaluate("([t,c]) => line(t,c)", [run4[3], "buy"])
+        s.at(11.9); pg.evaluate("([t,c]) => line(t,c)", ["… 2.5 minutes later …", "gap"])
+        s.at(12.3); pg.evaluate("([t,c]) => line(t,c)", [run4[4], "zero"])
     with Scene("s5-cap") as s:
         pg.evaluate("t => typeCmd(t, 18)", "MAX_PER_CALL=0.05 node scripts/agent.mjs https://prompt20.com/tools/botbuffet malaysia-events 1")
         s.at(2.4); pg.evaluate("([t,c]) => line(t,c)", [run2[1], "dim"])

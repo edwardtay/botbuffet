@@ -1,0 +1,16 @@
+1
+00:00:00,050 --> 00:00:01,634
+Here it is on a busier feed.
+
+2
+00:00:01,634 --> 00:00:05,516
+The agent paid two cents for the first twenty Hacker News stories.
+
+3
+00:00:05,516 --> 00:00:12,019
+Two and a half minutes later, two new stories were up, and it paid three tenths of a cent for exactly those two.
+
+4
+00:00:12,019 --> 00:00:14,555
+Then nothing was new, and it paid nothing.
+

@@ -16,6 +16,10 @@
   "say": "Now a buyer agent, in a recorded run on Hedera testnet. It peeks for free, then pays through the x402 handshake and gets only the new items: one hundred ninety news stories for under four cents, and sixty six AI events for three point four cents. Twenty seconds later it checks again. Nothing is new, so it pays nothing. Buying both full lists again would have cost another seven cents."
  },
  {
+  "id": "s4b-delta",
+  "say": "Here it is on a busier feed. The agent paid two cents for the first twenty Hacker News stories. Two and a half minutes later, two new stories were up, and it paid three tenths of a cent for exactly those two. Then nothing was new, and it paid nothing."
+ },
+ {
   "id": "s5-cap",
   "say": "Spending caps are built in. The Malaysia events feed asks twenty five cents, over this agent's five cent cap, so it skips it and no money moves."
  },
