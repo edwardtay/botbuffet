@@ -1,10 +1,10 @@
-// Link both accounts to testnet USDC (Hedera needs a token association before an account can hold it).
+// Link every account in .env to testnet USDC (Hedera needs a token association before an account can hold it).
 import "dotenv/config";
 import { Client, PrivateKey, TokenAssociateTransaction } from "@hiero-ledger/sdk";
 import { accountIdFor } from "../src/hedera.js";
 
 const USDC = "0.0.429274";
-for (const role of ["SELLER", "BUYER", "CHEF"]) {
+for (const role of ["SELLER", "BUYER", "CHEF"].filter((r) => process.env[`${r}_KEY`])) {
   const key = PrivateKey.fromStringECDSA(process.env[`${role}_KEY`]);
   const id = await accountIdFor(process.env[`${role}_EVM`]);
   const client = Client.forTestnet().setOperator(id, key);

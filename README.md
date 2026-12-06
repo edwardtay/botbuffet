@@ -57,6 +57,26 @@ Curated datasets from sites we run, metered through the same `/feeds` path any A
 
 Two more feeds were added through the page during the demo: Hacker News stories (`hn-search-by-date`) and Node.js releases (`github-releases`).
 
+## Buy a plate yourself
+
+The live gateway takes real testnet payments from anyone. To buy the Chef's roundup with your own testnet wallet (about five minutes, all free testnet money):
+
+```sh
+git clone https://github.com/edwardtay/botbuffet && cd botbuffet && npm install
+node scripts/genkeys.mjs BUYER > .env   # a fresh testnet key, stays on your machine
+```
+
+1. Send testnet HBAR to the `BUYER_EVM` address at portal.hedera.com/faucet. This creates your account.
+2. Run `node scripts/associate.mjs`. It prints your account id (0.0.x) and links it to testnet USDC.
+3. Get testnet USDC for that account id at faucet.circle.com (network: Hedera testnet).
+4. Buy the roundup:
+
+```sh
+MAX_PER_CALL=0.25 node scripts/agent.mjs https://prompt20.com/tools/botbuffet events-roundup 1
+```
+
+The agent prints the price it paid and the HashScan transaction. Your purchase then shows on the Chef's earnings at prompt20.com/tools/botbuffet and as a receipt on HCS topic 0.0.11749953.
+
 ## Run it
 
 ```sh
