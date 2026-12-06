@@ -69,9 +69,12 @@ export function itemId(item, idField) {
   return crypto.createHash("sha1").update(JSON.stringify(item)).digest("hex").slice(0, 16);
 }
 
-export async function fetchUpstream(tenant, { fresh = false } = {}) {
+// A paid retry (one that carries a payment) may reuse a snapshot up to 5 minutes old, so the
+// price it is charged matches the 402 quote it signed even if the cache expired in between.
+const PAID_GRACE_MS = 5 * 60_000;
+export async function fetchUpstream(tenant, { fresh = false, paid = false } = {}) {
   const hit = cache.get(tenant.slug);
-  if (!fresh && hit && Date.now() - hit.at < CACHE_MS) return hit;
+  if (!fresh && hit && Date.now() - hit.at < (paid ? PAID_GRACE_MS : CACHE_MS)) return hit;
   let body;
   if (tenant.local === "chef") body = { items: roundup() };
   else {

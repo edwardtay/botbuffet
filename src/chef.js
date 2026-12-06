@@ -31,7 +31,9 @@ export async function initChef() {
   if (!process.env.CHEF_KEY) return null;
   chefAccount = await accountIdFor(process.env.CHEF_EVM);
   const signer = createClientHederaSigner(chefAccount, PrivateKey.fromStringECDSA(process.env.CHEF_KEY), { network: "hedera:testnet" });
-  payFetch = wrapFetchWithPayment(fetch, new x402Client().register("hedera:*", new ExactHederaScheme(signer)));
+  // Cap on the 402 terms themselves, so a price that moved after the peek can never overspend.
+  const cap = (version, reqs) => reqs.filter((r) => Number(r.amount ?? Infinity) / 1e6 <= MAX_INPUT_PER_CALL);
+  payFetch = wrapFetchWithPayment(fetch, new x402Client().register("hedera:*", new ExactHederaScheme(signer)).registerPolicy(cap));
   return chefAccount;
 }
 
@@ -46,14 +48,19 @@ export async function cook(base) {
     if (!peek.newItems) { log.push(`${s.feed}: nothing new`); continue; }
     const price = Number(String(peek.price).replace("$", ""));
     if (price > MAX_INPUT_PER_CALL) { log.push(`${s.feed}: ${peek.price} over cap`); continue; }
-    const res = await payFetch(`${base}/api/${s.feed}?${qs}`);
+    let res;
+    try { res = await payFetch(`${base}/api/${s.feed}?${qs}`); }
+    catch (e) { log.push(`${s.feed}: refused to pay (${e.message})`); continue; }
     if (!res.ok) { log.push(`${s.feed}: HTTP ${res.status}`); continue; }
     const body = await res.json();
     const pr = res.headers.get("payment-response");
     const tx = pr ? JSON.parse(Buffer.from(pr, "base64").toString()).transaction : null;
+    // Book what was actually charged: the base fee plus the per-item fee for what arrived.
+    const t = await (await fetch(`${base}/catalog`)).json().then((c) => c.feeds.find((f) => f.slug === s.feed)).catch(() => null);
+    const charged = t ? +(t.pricing.perCall + t.pricing.perItem * body.count).toFixed(6) : price;
     for (const it of body.items) state.pantry[`${s.feed}:${it.id}`] = { ...it, vertical: s.vertical };
     state.cursors[s.feed] = body.cursor;
-    state.purchases.push({ feed: s.feed, items: body.count, usd: price, tx, at: new Date().toISOString() });
+    state.purchases.push({ feed: s.feed, items: body.count, usd: charged, tx, at: new Date().toISOString() });
     log.push(`${s.feed}: bought ${body.count} for ${peek.price}`);
   }
   save(state);

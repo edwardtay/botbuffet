@@ -63,7 +63,8 @@ const slugOf = (p) => p.split("/")[2];
 async function priceFor(ctx) {
   const t = tenants.get(slugOf(ctx.path));
   if (!t) return usd(0.0001);
-  const snap = await fetchUpstream(t);
+  const paid = !!(ctx.adapter.getHeader("payment-signature") || ctx.adapter.getHeader("x-payment"));
+  const snap = await fetchUpstream(t, { paid });
   const { rows } = select(snap.rows, ctx.adapter.getQueryParams());
   return usd(quote(t, rows.length));
 }
@@ -148,7 +149,7 @@ app.get("/api/:slug", async (req, res) => {
   const t = tenants.get(req.params.slug);
   if (!t) return res.status(404).json({ error: "unknown feed" });
   try {
-    const snap = await fetchUpstream(t);
+    const snap = await fetchUpstream(t, { paid: true });
     const { rows, items } = select(snap.rows, req.query);
     const body = { feed: t.slug, count: items.length, cursor: nextCursor(snap, rows, req.query), since: req.query.since || null, items };
     const json = JSON.stringify(body);

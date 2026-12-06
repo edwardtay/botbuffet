@@ -23,7 +23,15 @@ console.log(`found gateway ${gateway} via ${found.via}${found.receipts ? `, rece
 const key = process.env.BUYER_KEY, evm = process.env.BUYER_EVM;
 const account = await accountIdFor(evm);
 const signer = createClientHederaSigner(account, PrivateKey.fromStringECDSA(key), { network: "hedera:testnet" });
-const payFetch = wrapFetchWithPayment(fetch, new x402Client().register("hedera:*", new ExactHederaScheme(signer)));
+// The cap is enforced on the terms the 402 actually asks for: the peek price is only a quote.
+let lastCharge = 0, spentSoFar = 0;
+const capPolicy = (version, reqs) => reqs.filter((r) => {
+  const usd = Number(r.amount ?? r.maxAmountRequired ?? Infinity) / 1e6;
+  if (usd > MAX_PER_CALL || spentSoFar + usd > BUDGET) return false;
+  lastCharge = usd;
+  return true;
+});
+const payFetch = wrapFetchWithPayment(fetch, new x402Client().register("hedera:*", new ExactHederaScheme(signer)).registerPolicy(capPolicy));
 
 const state = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, "utf8")) : { cursors: {} };
 const money = (s) => Number(String(s).replace("$", ""));
@@ -42,13 +50,16 @@ for (let round = 1; round <= Number(roundsArg); round++) {
     if (!peek.newItems) { log(`${feed}: nothing new, paid $0`); state.cursors[feed] = peek.cursor; continue; }
     const price = money(peek.price);
     if (price > MAX_PER_CALL || spent + price > BUDGET) { log(`${feed}: ${peek.newItems} new at ${peek.price}, over cap, skipped`); continue; }
-    const res = await payFetch(`${gateway}/api/${feed}${qs}`);
+    let res;
+    lastCharge = 0;
+    try { res = await payFetch(`${gateway}/api/${feed}${qs}`); }
+    catch (e) { log(`${feed}: refused to pay (${e.message})`); continue; }
     if (!res.ok) { log(`${feed}: HTTP ${res.status} ${await res.text()}`); continue; }
     const body = await res.json();
-    spent += price;
+    spent += lastCharge || price; spentSoFar = spent;
     state.cursors[feed] = body.cursor;
     const tx = res.headers.get("payment-response") ? JSON.parse(Buffer.from(res.headers.get("payment-response"), "base64").toString()).transaction : "?";
-    log(`${feed}: bought ${body.count} items for ${peek.price} (tx ${tx}) e.g. "${(body.items[0]?.title || "").slice(0, 70)}"`);
+    log(`${feed}: bought ${body.count} items for $${(lastCharge || price).toFixed(4)} (tx ${tx}) e.g. "${(body.items[0]?.title || "").slice(0, 70)}"`);
   }
   fs.mkdirSync("data", { recursive: true });
   fs.writeFileSync(STATE, JSON.stringify(state, null, 2));
