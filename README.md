@@ -17,6 +17,7 @@ BotBuffet sits in front of any JSON API. The owner pastes the URL, picks a price
 ## Proof (Hedera testnet, Dec 6 2026)
 
 - A buyer agent bought 190 crypto news stories for $0.039 and 66 AI events for $0.034. On its next check nothing was new and it paid $0; buying both full lists again would have cost another $0.073.
+- On the Hacker News feed the agent paid $0.021 for the first 20 stories, then $0.003 for the 2 stories posted in the next two and a half minutes, then $0 when nothing was new ([receipt 17](https://hashscan.io/testnet/topic/0.0.11749953) carries the cursor it bought from).
 - The Chef, an agent with its own wallet, bought new events from three feeds and sold the merged roundup of 169 upcoming events for $0.171.
 - With a cap of $0.05 per call, the buyer agent peeked at the Malaysia events feed, saw a $0.251 quote for 500 new items, skipped it, and no money moved.
 
