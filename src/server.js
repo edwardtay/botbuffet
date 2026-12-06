@@ -8,7 +8,7 @@ import { paymentMiddleware } from "@x402/express";
 import { ExactHederaScheme } from "@x402/hedera/exact/server";
 import { tenants, receipts } from "./store.js";
 import { fetchUpstream, select, quote, assertPublicUrl, findItems, nextCursor } from "./upstream.js";
-import { initHcs, publishReceipt, receiptTopic, accountIdFor } from "./hedera.js";
+import { initHcs, publishReceipt, receiptTopic, accountIdFor, readReceipts } from "./hedera.js";
 import { seedShowcase } from "./showcase.js";
 import { initChef, cook, ledger } from "./chef.js";
 
@@ -42,8 +42,20 @@ async function setupHedera() {
   }
   return Boolean(receiptTopic() && CHEF);
 }
+// Rebuild the receipt log from the public topic: the topic is the record, the file is a cache.
+async function syncReceipts() {
+  try {
+    const onChain = await readReceipts(receiptTopic());
+    const known = new Set(onChain.map((r) => r.tx));
+    const localOnly = receipts.all().filter((r) => !known.has(r.tx)); // e.g. sales whose HCS write failed
+    receipts.replace([...onChain, ...localOnly].sort((a, b) => String(a.at).localeCompare(String(b.at))));
+    console.log(`receipts: ${onChain.length} from topic, ${localOnly.length} local only`);
+  } catch (e) { console.warn(`receipt sync failed: ${e.message}`); }
+}
+
 const ready = await setupHedera();
-if (!ready) { const t = setInterval(async () => { if (await setupHedera()) clearInterval(t); }, 60_000); }
+if (receiptTopic()) await syncReceipts();
+if (!ready) { const t = setInterval(async () => { if (await setupHedera()) { clearInterval(t); await syncReceipts(); } }, 60_000); }
 const payToOf = (t) => (!t || t.payTo === "seller" ? SELLER : t.payTo);
 
 const app = express();

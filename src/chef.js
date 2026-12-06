@@ -78,14 +78,17 @@ export function roundup() {
     .map(({ _change, ...e }) => e);
 }
 
+// The books come from the public receipts: what the Chef's wallet paid, and what was paid to it.
 export function ledger() {
-  const spent = state.purchases.reduce((n, p) => n + p.usd, 0);
-  const sales = receipts.all().filter((r) => r.feed === "events-roundup");
+  const all = receipts.all();
+  const bought = all.filter((r) => r.payer === chefAccount);
+  const spent = bought.reduce((n, r) => n + Number(r.amount || 0) / 1e6, 0);
+  const sales = all.filter((r) => r.feed === "events-roundup" && r.payTo === chefAccount);
   const earned = sales.reduce((n, r) => n + Number(r.amount || 0) / 1e6, 0);
   return {
     account: chefAccount,
     earned: +earned.toFixed(6), spent: +spent.toFixed(6), profit: +(earned - spent).toFixed(6),
     sales: sales.length, buyers: new Set(sales.map((r) => r.payer)).size,
-    purchases: state.purchases.slice(-50).reverse(),
+    purchases: bought.slice(-50).reverse().map((r) => ({ feed: r.feed, items: r.items, usd: Number(r.amount || 0) / 1e6, tx: r.tx, at: r.at })),
   };
 }

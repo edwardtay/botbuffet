@@ -38,3 +38,18 @@ export async function publishReceipt(receipt) {
   const rcpt = await tx.getReceipt(client);
   return { topicId, sequence: Number(rcpt.topicSequenceNumber) };
 }
+
+// Every sale is on the topic, so the topic can rebuild the local receipt log after a restart.
+export async function readReceipts(topic = topicId) {
+  if (!topic) return [];
+  const out = [];
+  let url = `${MIRROR}/api/v1/topics/${topic}/messages?limit=100&order=asc`;
+  while (url) {
+    const r = await (await fetch(url, { signal: AbortSignal.timeout(15_000) })).json();
+    for (const m of r.messages || []) {
+      try { out.push({ ...JSON.parse(Buffer.from(m.message, "base64").toString("utf8")), topicId: topic, sequence: m.sequence_number }); } catch {}
+    }
+    url = r.links?.next ? MIRROR + r.links.next : null;
+  }
+  return out;
+}

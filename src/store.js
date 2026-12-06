@@ -39,6 +39,7 @@ export const seen = {
 
 export const receipts = {
   add(r) { fs.appendFileSync(file("receipts.jsonl"), JSON.stringify(r) + "\n"); },
+  replace(list) { fs.writeFileSync(file("receipts.jsonl"), list.map((r) => JSON.stringify(r)).join("\n") + (list.length ? "\n" : "")); },
   all() {
     try {
       return fs.readFileSync(file("receipts.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
