@@ -1,3 +1,4 @@
+import fs from "node:fs";
 // BotBuffet: put a per-new-item meter on any JSON API. Agents pay in USDC on Hedera via x402.
 import "dotenv/config";
 import crypto from "node:crypto";
@@ -219,7 +220,18 @@ app.post("/feeds", async (req, res) => {
 
 app.get("/chef", (req, res) => res.json(ledger()));
 
-app.get("/health", (req, res) => res.json({ ok: true, seller: SELLER, topic: receiptTopic() }));
+// Reports whether the data folder is a mounted volume, so a redeploy that would wipe state is visible.
+const DATA = process.env.DATA_DIR || path.resolve("data");
+function volumes() {
+  try {
+    return fs.readFileSync("/proc/mounts", "utf8").split("\n").map((l) => l.split(" ")[1])
+      .filter((m) => m && !/^\/(proc|sys|dev|etc)(\/|$)/.test(m) && m !== "/");
+  } catch { return []; }
+}
+app.get("/health", (req, res) => {
+  const v = volumes();
+  res.json({ ok: true, seller: SELLER, topic: receiptTopic(), dataDir: DATA, dataPersistent: v.includes(DATA), volumes: v });
+});
 
 app.listen(PORT, () => {
   console.log(`BotBuffet on :${PORT}`);
