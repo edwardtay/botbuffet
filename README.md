@@ -1,14 +1,28 @@
 # BotBuffet
 
-Turn any JSON API into a buffet for AI agents. They pay by the plate, and only for what is new.
+Charge AI agents per new item from your API.
 
-BotBuffet sits in front of any JSON API. An agent looks over the buffet for free (how many items are new or changed since its last visit, and the exact price), pays in USDC on Hedera through x402 for those items alone, and every plate served leaves a public bill on a Hedera Consensus Service topic with a SHA-256 of exactly what was delivered.
+Live at https://prompt20.com/tools/botbuffet/ (Hedera testnet). Receipts: [HCS topic 0.0.11749953](https://hashscan.io/testnet/topic/0.0.11749953).
 
-Live at https://prompt20.com/tools/botbuffet/ (Hedera testnet).
+## Problem
 
-## Why
+**For API owners.** A curated events board or news wire gets polled by AI agents all day and earns nothing from them. API keys and monthly plans do not fit a bot that visits once, and card fees of about 30 cents rule out a $0.001 sale.
 
-Every x402 gateway we found charges per request. An agent that polls a feed every hour pays the same for zero new items as for fifty, then spends tokens reading duplicates. BotBuffet prices each call as a base fee plus a fee per new or changed item, so an empty poll is free and an hourly poll of a news wire costs a fraction of re-buying the whole feed.
+**For agents.** The x402 gateways we found charge per call, so an agent pays the same for zero new items as for fifty, then spends tokens rereading what it already has.
+
+## Solution
+
+BotBuffet sits in front of any JSON API. The owner pastes the URL, picks a price per item and gives a Hedera account to be paid. Agents check for free how many items are new since their last visit and the exact price, then pay in USDC on Hedera through x402 for those items only. An empty check costs $0. Every sale writes a receipt to a Hedera Consensus Service topic with the payment and a SHA-256 of what was delivered.
+
+## Proof (Hedera testnet, Dec 6 2026)
+
+- A buyer agent bought 190 crypto news stories for $0.039 and 66 AI events for $0.034. On its next check nothing was new and it paid $0: half the cost of charging per call.
+- The Chef, an agent with its own wallet, bought new events from three feeds and sold the merged roundup of 169 upcoming events for $0.171.
+- With a cap of $0.0001 per call, the buyer agent refused a $0.251 payment request and no money moved.
+
+## Why now
+
+x402 gives agents a standard way to pay inside an HTTP request, and USDC on Hedera settles sales worth a fraction of a cent. Agents already poll feeds on a schedule; per-item pricing is what makes that polling worth selling to.
 
 ## How it works
 
