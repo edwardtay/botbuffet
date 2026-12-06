@@ -1,5 +1,5 @@
 // A buyer agent that polls BotBuffet feeds the thrifty way: free peek first, pay only when there is
-// something new, never above its caps. Prints what it spent against what naive polling would cost.
+// something new, never above its caps. Prints what it spent next to what buying every full list each round would cost.
 //   node scripts/agent.mjs [gatewayUrl] [feed,feed] [rounds] [intervalSec]
 import "dotenv/config";
 import fs from "node:fs";
@@ -65,4 +65,4 @@ for (let round = 1; round <= Number(roundsArg); round++) {
   fs.writeFileSync(STATE, JSON.stringify(state, null, 2));
   if (round < Number(roundsArg)) await new Promise((r) => setTimeout(r, Number(gapArg) * 1000));
 }
-log(`spent $${spent.toFixed(4)} vs $${naive.toFixed(4)} for naive full polling (${naive ? Math.round((1 - spent / naive) * 100) : 0}% saved)`);
+log(`spent $${spent.toFixed(4)}; buying every full list each round would have cost $${naive.toFixed(4)}`);

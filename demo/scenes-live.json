@@ -1,0 +1,75 @@
+{
+ "quotes": {
+  "crypto-wire": {
+   "feed": "crypto-wire",
+   "newItems": 190,
+   "total": 190,
+   "price": "$0.039",
+   "cursor": "2026-12-06T04:56:40.444Z"
+  },
+  "ai-events": {
+   "feed": "ai-events",
+   "newItems": 66,
+   "total": 66,
+   "price": "$0.034",
+   "cursor": "2026-12-06T04:56:41.885Z"
+  },
+  "malaysia-events": {
+   "feed": "malaysia-events",
+   "newItems": 500,
+   "total": 1048,
+   "price": "$0.251",
+   "cursor": "2026-12-06T04:04:38.631Z~7f0339485baa4bfda235dc38591aa271"
+  }
+ },
+ "scenes": [
+  {
+   "id": "s1-open",
+   "say": "Hey, this is BotBuffet. AI agents hit APIs all day. If you run an events board or a news wire, they read it for free. You can't really sell a bot an API key or a monthly plan. It shows up, takes what it needs, and leaves."
+  },
+  {
+   "id": "s2-solution",
+   "say": "And the gateways that do charge agents bill per call, so an agent pays the same for zero new items as for fifty. BotBuffet charges per new item instead, in USDC on Hedera, through x402. Checking what's new is free."
+  },
+  {
+   "id": "s3-owner",
+   "say": "Let me serve an API. I'll take the GitHub releases list for Node.js and hit Let's cook. It finds the list of items on its own, and shows what an agent would pay: under two cents the first time, then a fraction of a cent for every ten new releases. I'll keep the suggested price, paste my Hedera account, and serve it. That's it. It's now a paid endpoint for agents, and the original API is untouched."
+  },
+  {
+   "id": "s4-agent",
+   "say": "Now the buyer side. This is a small agent with its own Hedera wallet and a spending cap. It peeks for free, pays through x402, and gets only the new items."
+  },
+  {
+   "id": "s4b-paid",
+   "say": "So that's 190 news stories for 3.9 cents, and 66 AI events for 3.4 cents. I've told it to check again ten seconds later."
+  },
+  {
+   "id": "s4c-zero",
+   "say": "Nothing's new, so it pays nothing."
+  },
+  {
+   "id": "s5-cap",
+   "say": "Caps are built in. Point it at the Malaysia events feed with a five cent cap, and it sees a 25.1 cents quote and skips it. No money moves."
+  },
+  {
+   "id": "s6-tx",
+   "say": "Here's the crypto wire payment on HashScan. 3.9 cents in USDC, straight from the buyer's account to the seller's."
+  },
+  {
+   "id": "s7-delta",
+   "say": "Earlier I ran the same agent on Hacker News, which moves fast. First visit, twenty stories for two cents. Two and a half minutes later, two new stories, for three tenths of a cent. Both receipts are right here."
+  },
+  {
+   "id": "s8-chef",
+   "say": "The Chef is an agent too. It buys new events from the AI, security and robotics feeds, cooks them into one roundup, and sells that at its own price. Its spending and earnings come straight from the receipts."
+  },
+  {
+   "id": "s9-ledger",
+   "say": "Every sale also writes a receipt to a Hedera Consensus Service topic: the payment, the buyer, the feed, the item count, and a hash of what was delivered. The gateway only trusts receipts its own account wrote, and rebuilds its books from them."
+  },
+  {
+   "id": "s10-close",
+   "say": "Our own sites are first on the buffet, and any JSON API can be next. BotBuffet. You cook the data. Agents pay to eat."
+  }
+ ]
+}

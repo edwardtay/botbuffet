@@ -13,9 +13,11 @@ export async function accountIdFor(evmOrId) {
 
 let client = null;
 let topicId = null;
+let operatorId = null;
 
 export async function initHcs({ key, evm }) {
   const accountId = await accountIdFor(evm);
+  operatorId = accountId;
   client = Client.forTestnet().setOperator(accountId, PrivateKey.fromStringECDSA(key));
   topicId = process.env.HCS_TOPIC || config.get().topicId;
   if (!topicId) {
@@ -40,13 +42,16 @@ export async function publishReceipt(receipt) {
 }
 
 // Every sale is on the topic, so the topic can rebuild the local receipt log after a restart.
-export async function readReceipts(topic = topicId) {
-  if (!topic) return [];
+// The topic has no submit key, so only messages this gateway's own account submitted count;
+// anything else posted to it is ignored.
+export async function readReceipts(topic = topicId, submitter = operatorId) {
+  if (!topic || !submitter) return [];
   const out = [];
   let url = `${MIRROR}/api/v1/topics/${topic}/messages?limit=100&order=asc`;
   while (url) {
     const r = await (await fetch(url, { signal: AbortSignal.timeout(15_000) })).json();
     for (const m of r.messages || []) {
+      if (m.payer_account_id !== submitter) continue;
       try { out.push({ ...JSON.parse(Buffer.from(m.message, "base64").toString("utf8")), topicId: topic, sequence: m.sequence_number }); } catch {}
     }
     url = r.links?.next ? MIRROR + r.links.next : null;

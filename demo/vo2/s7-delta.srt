@@ -1,0 +1,16 @@
+1
+00:00:00,100 --> 00:00:05,037
+Earlier I ran the same agent on Hacker News, which moves fast.
+
+2
+00:00:04,987 --> 00:00:09,075
+First visit, twenty stories for two cents.
+
+3
+00:00:09,075 --> 00:00:15,250
+Two and a half minutes later, two new stories, for three tenths of a cent.
+
+4
+00:00:15,250 --> 00:00:18,025
+Both receipts are right here.
+

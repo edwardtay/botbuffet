@@ -1,0 +1,12 @@
+1
+00:00:00,100 --> 00:00:07,750
+And the gateways that do charge agents bill per call, so an agent pays the same for zero new items as for fifty.
+
+2
+00:00:07,700 --> 00:00:14,725
+BotBuffet charges per new item instead, in USDC on Hedera, through x402.
+
+3
+00:00:14,725 --> 00:00:17,512
+Checking what's new is free.
+

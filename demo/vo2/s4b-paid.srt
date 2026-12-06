@@ -1,0 +1,8 @@
+1
+00:00:00,100 --> 00:00:08,400
+So that's 190 news stories for 3.9 cents, and 66 AI events for 3.4 cents.
+
+2
+00:00:08,350 --> 00:00:11,950
+I've told it to check again ten seconds later.
+

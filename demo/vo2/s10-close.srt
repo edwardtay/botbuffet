@@ -1,0 +1,16 @@
+1
+00:00:00,100 --> 00:00:05,575
+Our own sites are first on the buffet, and any JSON API can be next.
+
+2
+00:00:05,525 --> 00:00:07,287
+BotBuffet.
+
+3
+00:00:07,287 --> 00:00:09,387
+You cook the data.
+
+4
+00:00:09,387 --> 00:00:11,787
+Agents pay to eat.
+

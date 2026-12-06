@@ -1,0 +1,12 @@
+1
+00:00:00,100 --> 00:00:02,462
+Caps are built in.
+
+2
+00:00:02,412 --> 00:00:10,125
+Point it at the Malaysia events feed with a five cent cap, and it sees a 25.1 cents quote and skips it.
+
+3
+00:00:10,125 --> 00:00:12,312
+No money moves.
+

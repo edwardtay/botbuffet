@@ -128,19 +128,23 @@ function project(item, fields) {
 
 // Apply the query an agent sent. Same function feeds the price quote and the paid response,
 // so the agent is charged for exactly the rows it receives.
-// A cursor is the time of the last change an agent saw, optionally followed by "~" and the id
-// of the last item delivered. The id breaks ties when many items share one timestamp, so a
+// A cursor is the time of the last change an agent saw, optionally followed by "~" and a hash
+// of the last item's id. The id breaks ties when many items share one timestamp, so a
 // capped page never skips the items after it.
 export function parseCursor(v) {
   if (v === undefined || v === null || v === "") return null;
   const s = String(v);
   const i = s.indexOf("~");
-  const at = Date.parse(i < 0 ? s : s.slice(0, i));
-  if (Number.isNaN(at)) throw Object.assign(new Error("since must be a cursor from a previous response or an ISO time"), { status: 400 });
+  const t = i < 0 ? s : s.slice(0, i);
+  const at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t) ? Date.parse(t) : NaN;
+  if (Number.isNaN(at) || (i >= 0 && !/^[0-9a-f]{16}$/.test(s.slice(i + 1)))) throw Object.assign(new Error("since must be a cursor from a previous response or an ISO time"), { status: 400 });
   return { at, id: i < 0 ? null : s.slice(i + 1) };
 }
 
-const byChange = (a, b) => a.changedAt.localeCompare(b.changedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+// Ties are broken on a hash of the item id, so a cursor never reveals an item (a free peek
+// would otherwise leak one id per call).
+const tie = (r) => r.tie || (r.tie = crypto.createHash("sha256").update(String(r.id)).digest("hex").slice(0, 16));
+const byChange = (a, b) => a.changedAt.localeCompare(b.changedAt) || (tie(a) < tie(b) ? -1 : tie(a) > tie(b) ? 1 : 0);
 
 // Apply the query an agent sent. Same function feeds the price quote and the paid response,
 // so the agent is charged for exactly the rows it receives.
@@ -150,7 +154,7 @@ export function select(rows, query) {
   const fields = (query.fields || "").toString().split(",").map((s) => s.trim()).filter(Boolean);
   const limit = Math.max(1, Math.min(Math.floor(Number(query.limit)) || 500, 1000));
   let out = [...rows].sort(byChange);
-  if (cur) out = out.filter((r) => { const t = Date.parse(r.changedAt); return t > cur.at || (cur.id !== null && t === cur.at && r.id > cur.id); });
+  if (cur) out = out.filter((r) => { const t = Date.parse(r.changedAt); return t > cur.at || (cur.id !== null && t === cur.at && tie(r) > cur.id); });
   if (q) out = out.filter((r) => JSON.stringify(r.item).toLowerCase().includes(q));
   const capped = out.length > limit;
   out = out.slice(0, limit);
@@ -173,5 +177,5 @@ export function nextCursor(snap, rows, query) {
   const { capped } = select(snap.rows, { ...query, fields: "" });
   if (!capped || !rows.length) return snap.fetchedAt;
   const last = rows[rows.length - 1];
-  return `${last.changedAt}~${last.id}`;
+  return `${last.changedAt}~${tie(last)}`;
 }

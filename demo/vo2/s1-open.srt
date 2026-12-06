@@ -1,0 +1,20 @@
+1
+00:00:00,100 --> 00:00:03,012
+Hey, this is BotBuffet.
+
+2
+00:00:02,962 --> 00:00:05,987
+AI agents hit APIs all day.
+
+3
+00:00:05,987 --> 00:00:10,937
+If you run an events board or a news wire, they read it for free.
+
+4
+00:00:10,937 --> 00:00:15,437
+You can't really sell a bot an API key or a monthly plan.
+
+5
+00:00:15,437 --> 00:00:19,900
+It shows up, takes what it needs, and leaves.
+

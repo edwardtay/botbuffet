@@ -1,0 +1,8 @@
+1
+00:00:00,100 --> 00:00:10,787
+Every sale also writes a receipt to a Hedera Consensus Service topic: the payment, the buyer, the feed, the item count, and a hash of what was delivered.
+
+2
+00:00:10,737 --> 00:00:16,950
+The gateway only trusts receipts its own account wrote, and rebuilds its books from them.
+

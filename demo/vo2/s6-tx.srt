@@ -1,0 +1,8 @@
+1
+00:00:00,100 --> 00:00:03,675
+Here's the crypto wire payment on HashScan.
+
+2
+00:00:03,625 --> 00:00:09,587
+3.9 cents in USDC, straight from the buyer's account to the seller's.
+

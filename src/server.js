@@ -60,7 +60,8 @@ if (!ready) { const t = setInterval(async () => { if (await setupHedera()) { cle
 const payToOf = (t) => (!t || t.payTo === "seller" ? SELLER : t.payTo);
 
 const app = express();
-app.set("trust proxy", true);
+// One proxy hop (the CapRover nginx) sits in front; req.ip is the address it saw.
+app.set("trust proxy", 1);
 // Public base URL, including the path prefix when served under prompt20.com/tools/botbuffet/.
 const baseUrl = (req) => `${req.protocol}://${req.get("x-forwarded-host") || req.get("host")}${req.get("x-forwarded-prefix") || ""}`;
 app.use(express.json({ limit: "32kb" }));
@@ -111,6 +112,7 @@ resourceServer.onAfterSettle(async (ctx) => {
 
 // Reject a bad cursor before any payment terms are quoted.
 app.use("/api", (req, res, next) => {
+  if (!tenants.get(req.path.split("/")[1])) return res.status(404).json({ error: "unknown feed" });
   try { parseCursor(req.query.since); next(); } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
@@ -180,6 +182,7 @@ app.get("/receipts", (req, res) => res.json({ topic: receiptTopic(), receipts: r
 
 // Free dry run for the paste-an-API screen: fetch once, find the item list, show what agents would get.
 app.post("/preview", async (req, res) => {
+  if (!allowPreview(req.ip)) return res.status(429).json({ error: "too many previews from here; try again later" });
   try {
     const b = req.body || {};
     await assertPublicUrl(b.upstream);
@@ -201,15 +204,21 @@ app.post("/preview", async (req, res) => {
 
 // Anyone can meter their own JSON API: give the URL, prices and the Hedera account to pay.
 // Registration limits: a few new feeds per address per hour, a global hourly ceiling, and a total cap.
-const MAX_FEEDS = 100, PER_IP_HOUR = 5, ALL_HOUR = 30;
-const recent = [];
-function allowRegistration(ip) {
-  const cut = Date.now() - 3_600_000;
-  while (recent.length && recent[0].at < cut) recent.shift();
-  if (recent.length >= ALL_HOUR || recent.filter((r) => r.ip === ip).length >= PER_IP_HOUR) return false;
-  recent.push({ ip, at: Date.now() });
-  return true;
+const MAX_FEEDS = 300;
+function limiter(perHour) {
+  const hits = new Map();
+  return (ip) => {
+    const cut = Date.now() - 3_600_000;
+    const list = (hits.get(ip) || []).filter((t) => t > cut);
+    if (list.length >= perHour) return false;
+    list.push(Date.now()); hits.set(ip, list);
+    if (hits.size > 10_000) hits.clear();
+    return true;
+  };
 }
+const allowRegistration = limiter(5), allowPreview = limiter(60);
+// Owner names of the showcase sites stay with the showcase feeds.
+const RESERVED_OWNER = /prompt20|pwnsy|robo2u|malaysia4u|web3wagmi|botbuffet/i;
 
 app.post("/feeds", async (req, res) => {
   try {
@@ -218,6 +227,7 @@ app.post("/feeds", async (req, res) => {
     if (!/^[a-z0-9-]{3,40}$/.test(slug)) throw new Error("slug: 3 to 40 chars, a-z 0-9 -");
     const existing = tenants.get(slug);
     if (existing && (existing.reserved || !b.ownerKey || existing.ownerKey !== b.ownerKey)) throw new Error("that slug is taken");
+    if (RESERVED_OWNER.test(String(b.owner || "")) || RESERVED_OWNER.test(String(b.name || ""))) throw new Error("that owner name is reserved");
     if (!existing) {
       if (tenants.all().length >= MAX_FEEDS) throw new Error("the buffet is full for now");
       if (!allowRegistration(req.ip)) return res.status(429).json({ error: "too many new feeds from here; try again in an hour" });

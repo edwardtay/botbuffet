@@ -35,7 +35,7 @@ x402 gives agents a standard way to pay inside an HTTP request, and USDC on Hede
 | Keep the bill | HCS message per sale: payment tx, payer, feed, item count, cursor, SHA-256 of the body | public |
 
 - **Any API.** `POST /feeds` with a URL, prices and a Hedera account to be paid. The gateway finds the list of items in the response by itself, or takes a path such as `data.items`.
-- **Paging that never skips.** A page holds up to 500 items. When a page is capped, the cursor carries the last item's change time and id, so the next call starts right after it even when hundreds of items share one timestamp. A malformed cursor gets a 400 before any price is quoted.
+- **Paging that never skips.** A page holds 500 items by default and up to 1,000 with `limit`. When a page is capped, the cursor carries the last item's change time and a hash of its id, so the next call starts right after it even when hundreds of items share one timestamp. A malformed cursor gets a 400 before any price is quoted.
 - **Changes count.** The gateway hashes every item. A new id is `new`; a known id with a new hash is `updated` (an event that moved its date, a story that changed its headline). `?since=` returns both.
 - **Smaller plates.** `?fields=` and `?q=` trim the response before the price is quoted, so the agent pays for and reads only what it needs.
 - **Pay only on success.** If the upstream API fails, the handler answers an error and the payment never settles.

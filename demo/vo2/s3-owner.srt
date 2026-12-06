@@ -1,0 +1,24 @@
+1
+00:00:00,100 --> 00:00:02,575
+Let me serve an API.
+
+2
+00:00:02,525 --> 00:00:07,512
+I'll take the GitHub releases list for Node.js and hit Let's cook.
+
+3
+00:00:07,512 --> 00:00:18,200
+It finds the list of items on its own, and shows what an agent would pay: under two cents the first time, then a fraction of a cent for every ten new releases.
+
+4
+00:00:18,200 --> 00:00:23,675
+I'll keep the suggested price, paste my Hedera account, and serve it.
+
+5
+00:00:23,675 --> 00:00:25,525
+That's it.
+
+6
+00:00:25,525 --> 00:00:30,937
+It's now a paid endpoint for agents, and the original API is untouched.
+
