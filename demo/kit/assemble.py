@@ -16,7 +16,7 @@ parts = []
 for i, s in enumerate(m["marks"]):
     seg = OUT / f"seg{i:02}.mp4"; L = s["end"] - s["start"]
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{s['start']:.3f}", "-t", f"{L:.3f}", "-i", m["video"],
-        "-i", str(ROOT / "vo" / f"{s['id']}.mp3"),
+        "-i", str(ROOT / (sys.argv[3] if len(sys.argv) > 3 else "vo") / f"{s['id']}.mp3"),
         "-filter_complex", f"[0:v]fps=30,scale=1920:1080,setsar=1[v];[1:a]aresample=48000,apad,atrim=0:{L:.3f}[a]",
         "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "192k", "-ac", "2", str(seg)], check=True)

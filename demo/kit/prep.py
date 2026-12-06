@@ -22,7 +22,7 @@ S = [
  ("s5-cap", f"Caps are built in. Point it at the Malaysia events feed with a five cent cap, and it sees a {cents(my['price'])} quote and skips it. No money moves."),
  ("s6-tx", f"Here's the crypto wire payment on HashScan. {cents(cw['price']).capitalize()} in USDC, straight from the buyer's account to the seller's."),
  ("s7-delta", "Earlier I ran the same agent on Hacker News, which moves fast. First visit, twenty stories for two cents. Two and a half minutes later, two new stories, for three tenths of a cent. Both receipts are right here."),
- ("s8-chef", "The Chef is an agent too. It buys new events from the AI, security and robotics feeds, cooks them into one roundup, and sells that at its own price. Its spending and earnings come straight from the receipts."),
+ ("s8-chef", "The Chef is an agent too. It buys new events from the AI, security and robotics feeds, cooks them into one roundup, and sells it at its own price. Server restarts made it restock today, so it's ten cents down for now."),
  ("s9-ledger", "Every sale also writes a receipt to a Hedera Consensus Service topic: the payment, the buyer, the feed, the item count, and a hash of what was delivered. The gateway only trusts receipts its own account wrote, and rebuilds its books from them."),
  ("s10-close", "Our own sites are first on the buffet, and any JSON API can be next. BotBuffet. You cook the data. Agents pay to eat."),
 ]

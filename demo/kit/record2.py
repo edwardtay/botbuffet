@@ -245,8 +245,9 @@ with sync_playwright() as p:
     with Scene("s8-chef") as s:
         scroll_to("#chef-sec", 140, 1500)
         s.at(2.5); move_to("#chef-lead", 0.4, 0.5)
-        s.at(9.5); move_to("#c-spent", 0.5, 0.5)
-        s.at(11.5); move_to("#c-earned", 0.5, 0.5)
+        s.at(8.6); move_to("#c-spent", 0.5, 0.5)
+        s.at(10.2); move_to("#c-earned", 0.5, 0.5)
+        s.at(12.2); move_to("#c-profit", 0.5, 0.5)
 
     # Scene 9: the receipts topic, live on HashScan.
     pg.goto("https://hashscan.io/testnet/topic/0.0.11749953", wait_until="networkidle", timeout=60000)

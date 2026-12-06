@@ -3,10 +3,10 @@
 The Chef is an agent too.
 
 2
-00:00:02,662 --> 00:00:11,862
-It buys new events from the AI, security and robotics feeds, cooks them into one roundup, and sells that at its own price.
+00:00:02,662 --> 00:00:11,875
+It buys new events from the AI, security and robotics feeds, cooks them into one roundup, and sells it at its own price.
 
 3
-00:00:11,862 --> 00:00:15,862
-Its spending and earnings come straight from the receipts.
+00:00:11,875 --> 00:00:17,137
+Server restarts made it restock today, so it's ten cents down for now.
 
