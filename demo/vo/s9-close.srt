@@ -1,12 +1,24 @@
 1
-00:00:00,050 --> 00:00:05,432
+00:00:00,050 --> 00:00:05,120
 Our own sites are the first tenants: curated events boards and a crypto news wire.
 
 2
-00:00:05,432 --> 00:00:10,204
+00:00:05,120 --> 00:00:09,867
 Agents pay only for what is new, and API owners get paid for serving them.
 
 3
-00:00:10,204 --> 00:00:13,437
-BotBuffet, live on prompt20.com.
+00:00:09,867 --> 00:00:10,853
+BotBuffet.
+
+4
+00:00:10,853 --> 00:00:12,007
+You cook the data.
+
+5
+00:00:12,007 --> 00:00:13,401
+Agents pay to eat.
+
+6
+00:00:13,401 --> 00:00:15,637
+Live on prompt20.com.
 

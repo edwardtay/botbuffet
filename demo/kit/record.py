@@ -157,8 +157,13 @@ with sync_playwright() as p:
         s.at(21.3)
         got = {}
         pg.on("response", lambda r: got.setdefault("r", r) if r.url.endswith("/feeds") and r.request.method == "POST" else None)
+        # The owner key is a secret: mask it the moment the result renders.
+        pg.evaluate("""() => new MutationObserver(() => document.querySelectorAll('#stage code').forEach((c) => {
+          if (/^[0-9a-f]{20,}$/.test(c.textContent.trim())) c.textContent = '•••••••• (hidden in this video)'; }))
+          .observe(document.getElementById('stage'), { subtree: true, childList: true, characterData: true })""")
         click("#add button[type=submit]")
-        s.at(23.0); move_to("#stage", 0.5, 0.3)
+        s.at(22.2); scroll_to("#top", 110, 900)
+        s.at(23.4); move_to("#stage", 0.5, 0.15)
         s.at(26.0)
         if "r" in got:
             resp = got["r"].json()
@@ -218,7 +223,10 @@ with sync_playwright() as p:
         s.at(4.0); move_to("#feeds", 0.5, 0.4)
         s.at(9.6)
         pg.goto((KIT / "title.html").as_uri())
-        pg.evaluate("""() => { setLines(["Agents pay only for <span>what is new</span>.", "prompt20.com/tools/botbuffet"]); reveal(0); reveal(1); }""")
+        pg.evaluate("""() => setLines(["You cook the data.", "Agents <span>pay to eat</span>.", "prompt20.com/tools/botbuffet"])""")
+        s.at(10.9); pg.evaluate("reveal(0)")
+        s.at(12.0); pg.evaluate("reveal(1)")
+        s.at(13.4); pg.evaluate("reveal(2)")
 
     video = pg.video.path()
     ctx.close(); b.close()
